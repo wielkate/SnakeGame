@@ -325,7 +325,7 @@ Adjust speed to match your skill level.
             return new Panel(new Rows(first, table))
                 .BorderColor(Color.LightGoldenrod3)
                 .Expand()
-                .Padding(2, 1, 2, 0)
+                .Padding(2, 0, 2, 0)
                 .RoundedBorder();
         }
     }
