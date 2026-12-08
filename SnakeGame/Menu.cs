@@ -31,7 +31,6 @@ namespace SnakeGame
 
         private static int selectedIndex = 0;
         private static int menuTopPosition;
-        private static int menuCenter;
 
         internal static async Task Display()
         {
@@ -177,30 +176,31 @@ namespace SnakeGame
             {
                 var color = (i == selectedIndex) ? GREEN : WHITE;
                 var option = $"<< {modes[i]} setup >>";
-                var padding = new string(' ', Math.Max(0, menuCenter - (option.Length / 2)));
-                Console.WriteLine(padding + option.Pastel(color));
+                var padding = Center(option).Substring(0, Center(option).Length - option.Length);
+                Console.WriteLine(padding.PastelBg(BACKGROUND_GREEN) + option.Pastel(color).PastelBg(BACKGROUND_GREEN));
             }
         }
 
         private static int DisplayWelcomeText()
         {
-            var title = FiggleFonts.CyberSmall.Render("                Welcome");
-            var text = "[Press ENTER to start.]";
-            var titleLines = title.Split('\n').Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
-            var titleLeft = titleLines.Min(line => line.Length - line.TrimStart().Length);
-            var titleRight = titleLines.Max(line => line.TrimEnd().Length);
-            menuCenter = (titleLeft + titleRight) / 2;
-            var textPadding = new string(' ', Math.Max(0, menuCenter - (text.Length / 2)));
-            var hintRow = 0;
+            var lines = FiggleFonts.CyberSmall.Render("Welcome").Split('\n').Select(line => line.TrimEnd()).ToArray();
+            var artLines = lines.Where(line => line.Length > 0).ToArray();
+            var artLeft = artLines.Min(line => line.Length - line.TrimStart().Length);
+            var artWidth = artLines.Max(line => line.Length) - artLeft;
+            var artPadding = new string(' ', Math.Max(0, (Console.WindowWidth - artWidth) / 2));
+            var title = string.Join(Environment.NewLine,
+                lines.Select(line => line.Length > 0 ? artPadding + line.Substring(artLeft) : line));
+            var text = Center("[Press ENTER to start.]");
             var delay = 100;
             string[] greyShadows = { BLACK, DARK_GREY, GREY, WHITE };
+            var hintRow = 0;
 
             foreach (var color in greyShadows)
             {
                 Console.SetCursorPosition(0, menuTopPosition);
                 Console.WriteLine(title.Pastel(color).PastelBg(BACKGROUND_GREEN));
                 hintRow = Console.CursorTop;
-                Console.WriteLine((textPadding + text).Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
+                Console.WriteLine(text.Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
                 Thread.Sleep(delay);
             }
             return hintRow;
