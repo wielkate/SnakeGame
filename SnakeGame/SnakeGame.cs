@@ -15,14 +15,15 @@ namespace SnakeGame
     {
         internal static readonly PointType[,] board = new PointType[BOARD_HEIGHT, BOARD_WIDTH];
 
-        private static readonly int gameOverTextPosition = Math.Max(21, BOARD_HEIGHT + 1); // 20 is side bar size
         private static readonly Random random = new Random();
         private static readonly Snake snake = new Snake();
         private static Direction currentDirection = Direction.Down;
         private static int score = 0;
+        private static int scoreRow;
 
-        internal static void Play()
+        internal static void Play(int row)
         {
+            scoreRow = row;
             DrawBoard();
             snake.DrawSnake();
             DrawFruits();
@@ -102,7 +103,7 @@ namespace SnakeGame
                 snake.Grow();
                 snake.MoveHeadTo(newLeft, newTop);
                 DrawFruit();
-                Console.SetCursorPosition(BOARD_WIDTH + 1, 20);
+                Console.SetCursorPosition(BOARD_WIDTH + 1, scoreRow);
                 Console.Write($"Your score is {++score}".Pastel(BLUE));
             }
             else
@@ -162,7 +163,7 @@ namespace SnakeGame
         {
             pickSound.Stop();
             gameOverSound.PlaySync();
-            Console.SetCursorPosition(0, gameOverTextPosition);
+            Console.SetCursorPosition(0, Math.Max(scoreRow + 1, BOARD_HEIGHT + 1));
             throw new Exception(message.Pastel(RED));
         }
     }

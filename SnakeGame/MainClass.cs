@@ -6,7 +6,7 @@ namespace SnakeGame
     {
         private static async Task Main()
         {
-            Menu.Display();
+            await Menu.Display();
         }
     }
 }

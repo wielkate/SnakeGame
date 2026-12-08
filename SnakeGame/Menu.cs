@@ -26,7 +26,7 @@ namespace SnakeGame
             SetupConsole();
             LoadSounds();
             introSound.Play();
-            MainTab();
+            await MainTab();
         }
 
         private static async Task MainTab()
@@ -52,7 +52,7 @@ namespace SnakeGame
                 key = Console.ReadKey(true).Key;
             }
 
-            DisplayTab(tabs[selectedIndex]);
+            await DisplayTab(tabs[selectedIndex]);
         }
 
         private static async Task DisplayTab(Tab tab)
@@ -60,14 +60,14 @@ namespace SnakeGame
             selectSound.PlaySync();
             if (tab == Tab.Play)
             {
-                ChatbotTab.TabAsync();
+                await ChatbotTab.TabAsync();
                 //CustomTab.Tab();
                 LoadingTab();
                 PlayTab();
             }
             else if (tab == Tab.About)
             {
-                AboutTab();
+                await AboutTab();
             }
         }
 
@@ -91,13 +91,21 @@ namespace SnakeGame
 
 {offset} Hope you enjoy playing the game as much as I enjoyed developing it!
 {offset} Happy snake guiding!
-
-{offset} {"Your score is 0".Pastel(BLUE)}
 ";
             Console.Clear();
             Console.WriteLine(title.Pastel(GREEN));
             Console.WriteLine(text.Pastel(BROWN));
-            SnakeGame.Play();
+            var scoreRow = Console.CursorTop;
+            Console.WriteLine($"{offset} {"Your score is 0".Pastel(BLUE)}");
+
+            try
+            {
+                SnakeGame.Play(scoreRow);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+            }
         }
 
         private static void LoadingTab()
@@ -128,7 +136,7 @@ namespace SnakeGame
             countdownSound.Stop();
         }
 
-        private static void AboutTab()
+        private static async Task AboutTab()
         {
             var title = FiggleFonts.Broadway.Render("ABOUT");
             var text = $@"
@@ -150,7 +158,7 @@ This application was developed as part of an academic project for the User Inter
             Console.WriteLine(text.PastelBg(BACKGROUND_BLUE));
 
             _ = Console.ReadKey(true);
-            MainTab();
+            await MainTab();
         }
 
         private static int SelectIndex(ConsoleKey key)

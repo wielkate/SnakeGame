@@ -48,8 +48,15 @@ namespace SnakeGame
             });
 
 
-            string modelResponse = await AI.Call(message.ToString());
-            PrepareSnakeGame(modelResponse);
+            try
+            {
+                string modelResponse = await AI.Call(message.ToString());
+                PrepareSnakeGame(modelResponse);
+            }
+            catch (Exception)
+            {
+                PrepareSnakeGame("{}"); // AI is unavailable, use default settings
+            }
         }
 
         private static Layout CreateLayout()
