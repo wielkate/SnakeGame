@@ -2,9 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
-using System.Net.Http;
 using System.Security.Policy;
-using System.Text;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
@@ -112,11 +110,12 @@ Return ONLY a valid JSON object — no markdown, no extra text, no wrapers — w
   ""boardHeight"": integer 15-28,
   ""boardWidth"": integer 15-26,
   ""fruitsNumber"": integer 1-9,
+  ""obstaclesNumber"": integer 0-10,
   ""speed"": ""Slow"" | ""Medium"" | ""Fast""
 }}
 
 For any setting not mentioned, pick a sensible value. 
-Defaults are: Green color, Normal board, 20, 25, 5 fruits, and Medium speed.
+Defaults are: Green color, Normal board, 20, 25, 5 fruits, 5 obstacles, and Medium speed.
 Square boards have equal height and width.
 
 Return ONLY the JSON object, nothing else.

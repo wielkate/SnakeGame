@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,9 +15,19 @@ namespace SnakeGame
 {
     internal class Menu
     {
-        private static readonly Tab[] tabs = { Tab.Play, Tab.About, Tab.Exit };
+        private static readonly SetupMode[] modes = { SetupMode.AI, SetupMode.Manual };
         private static readonly string asciiChars = " @B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
         private static readonly Bitmap image = new Bitmap("snake.png");
+
+        private static readonly string[] facts =
+        {
+            "The first Snake-type game was the arcade game Blockade, released by Gremlin in 1976.",
+            "Atari brought the Blockade idea to home consoles with Surround in 1977.",
+            "In the 1982 arcade game Nibbler, players could score over a billion points.",
+            "A Snake game called Nibbles came with MS-DOS as a QBasic sample program.",
+            "Nokia made Snake famous by preloading it on the Nokia 6110 in 1997.",
+            "Snake II was one of the games on the legendary Nokia 3310."
+        };
 
         private static int selectedIndex = 0;
         private static int menuTopPosition;
@@ -26,7 +37,7 @@ namespace SnakeGame
             SetupConsole();
             LoadSounds();
             introSound.Play();
-            MainTab();
+            await MainTab();
         }
 
         private static async Task MainTab()
@@ -34,41 +45,48 @@ namespace SnakeGame
             ClearConsole(BACKGROUND_GREEN);
             DisplayImage();
 
+            var hintPosition = 0;
             do
             {
-                DisplayWelcomeText(); // Blinking till you press the key
+                while (!Console.KeyAvailable)
+                {
+                    hintPosition = DisplayWelcomeText(); // Blinking till you press the key
+                }
             }
-            while (!Console.KeyAvailable);
-            menuTopPosition += 3;
+            while (Console.ReadKey(true).Key != ConsoleKey.Enter);
+            menuTopPosition = hintPosition > 0 ? hintPosition : menuTopPosition + 3;
             ClearConsoleAtLine(menuTopPosition);
             introSound.Stop();
 
-            var key = Console.ReadKey(true).Key;
-            while (key != ConsoleKey.Enter)
+            ConsoleKey key;
+            do
             {
-                pickSound.PlaySync();
-                selectedIndex = SelectIndex(key);
                 DisplayMenuOptions();
                 key = Console.ReadKey(true).Key;
+                if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
+                {
+                    pickSound.PlaySync();
+                    selectedIndex = SelectIndex(key);
+                }
             }
+            while (key != ConsoleKey.Enter);
 
-            DisplayTab(tabs[selectedIndex]);
+            await StartGame(modes[selectedIndex]);
         }
 
-        private static async Task DisplayTab(Tab tab)
+        private static async Task StartGame(SetupMode mode)
         {
             selectSound.PlaySync();
-            if (tab == Tab.Play)
+            if (mode == SetupMode.AI)
             {
-                ChatbotTab.TabAsync();
-                //CustomTab.Tab();
-                LoadingTab();
-                PlayTab();
+                await ChatbotTab.TabAsync();
             }
-            else if (tab == Tab.About)
+            else
             {
-                AboutTab();
+                CustomTab.Tab();
             }
+            LoadingTab();
+            PlayTab();
         }
 
         private static void PlayTab()
@@ -86,18 +104,26 @@ namespace SnakeGame
 {offset} Get ready to slither, eat, and grow! 
 {offset} Guide your snake across the board using arrows, gobbling up treats 
 {offset} to grow longer and score higher. 
-{offset} But watch out — running into walls or your own tail will end 
-{offset} the game!
+{offset} But watch out — running into walls, obstacles or your own tail 
+{offset} will end the game!
 
 {offset} Hope you enjoy playing the game as much as I enjoyed developing it!
 {offset} Happy snake guiding!
-
-{offset} {"Your score is 0".Pastel(BLUE)}
 ";
             Console.Clear();
             Console.WriteLine(title.Pastel(GREEN));
             Console.WriteLine(text.Pastel(BROWN));
-            SnakeGame.Play();
+            var scoreRow = Console.CursorTop;
+            Console.WriteLine($"{offset} {"Your score is 0".Pastel(BLUE)}");
+
+            try
+            {
+                SnakeGame.Play(scoreRow);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(e.Message);
+            }
         }
 
         private static void LoadingTab()
@@ -106,17 +132,13 @@ namespace SnakeGame
             var delay = 40;
             var barLength = 100;
             var offset = new string(' ', (Console.WindowWidth - barLength) / 2);
-            var text = $@"
-                                                        Loading...
-
-
-            Do you know that the very first Snake-type game was an arcade game called Blockade. 
-            It was created by Gremlin way back in {"1976".Pastel(GREEN)}.
-";
+            var fact = facts[new Random().Next(facts.Length)];
 
             ClearConsole(BACKGROUND_GREEN);
             Console.SetCursorPosition(0, (Console.WindowHeight / 2) - 8);
-            Console.WriteLine(text.PastelBg(BACKGROUND_GREEN));
+            Console.WriteLine(Center("Loading...").PastelBg(BACKGROUND_GREEN));
+            Console.WriteLine();
+            Console.WriteLine(Center($"Did you know? {fact}").PastelBg(BACKGROUND_GREEN));
             for (var i = 0; i <= barLength; i++)
             {
                 var fillPart = new string(' ', i).PastelBg(DARK_BROWN);
@@ -128,29 +150,9 @@ namespace SnakeGame
             countdownSound.Stop();
         }
 
-        private static void AboutTab()
+        private static string Center(string text)
         {
-            var title = FiggleFonts.Broadway.Render("ABOUT");
-            var text = $@"
-This application was developed as part of an academic project for the User Interface (UI) subject.
-
-{"\x1b[1m\x1b[4mResources\x1b[0m"}:
-
-1. {"https://paulbourke.net/dataformats/asciiart/".Pastel(BLUE)} (ASCII Characters)
-2. {"https://ascii.co.uk/art/snake".Pastel(BLUE)} (Jennifer E. Swofford)
-3. {"https://www.pngegg.com/en/png-ogczk".Pastel(BLUE)} (Snake image)
-4. {"https://mixkit.co/free-sound-effects/".Pastel(BLUE)} (Sounds)
-5. {"https://getemoji.com/".Pastel(BLUE)} (Emoji)
-6. {"https://www.i2symbol.com/symbols/square".Pastel(BLUE)} (Emocji)
-
-{"[Press any key to return back to the menu.]".Pastel(DARK_BLUE)}";
-
-            ClearConsole(BACKGROUND_BLUE);
-            Console.WriteLine(title.PastelBg(BACKGROUND_BLUE));
-            Console.WriteLine(text.PastelBg(BACKGROUND_BLUE));
-
-            _ = Console.ReadKey(true);
-            MainTab();
+            return new string(' ', Math.Max(0, (Console.WindowWidth - text.Length) / 2)) + text;
         }
 
         private static int SelectIndex(ConsoleKey key)
@@ -159,7 +161,7 @@ This application was developed as part of an academic project for the User Inter
             {
                 case ConsoleKey.UpArrow when selectedIndex != 0:
                     return --selectedIndex;
-                case ConsoleKey.DownArrow when selectedIndex != tabs.Length - 1:
+                case ConsoleKey.DownArrow when selectedIndex != modes.Length - 1:
                     return ++selectedIndex;
                 default:
                     return selectedIndex;
@@ -170,28 +172,38 @@ This application was developed as part of an academic project for the User Inter
         private static void DisplayMenuOptions()
         {
             Console.SetCursorPosition(0, menuTopPosition);
-            for (int i = 0; i < tabs.Length; i++)
+            for (int i = 0; i < modes.Length; i++)
             {
-                var option = tabs[i];
-                var color = (i == selectedIndex) ? (option == Tab.Exit ? RED : GREEN) : WHITE;
-                Console.WriteLine($"<< {option} >>".Pastel(color));
+                var color = (i == selectedIndex) ? GREEN : WHITE;
+                var option = $"<< {modes[i]} setup >>";
+                var padding = Center(option).Substring(0, Center(option).Length - option.Length);
+                Console.WriteLine(padding.PastelBg(BACKGROUND_GREEN) + option.Pastel(color).PastelBg(BACKGROUND_GREEN));
             }
         }
 
-        private static void DisplayWelcomeText()
+        private static int DisplayWelcomeText()
         {
-            var title = FiggleFonts.CyberSmall.Render("                Welcome");
-            var text = "[Use the UP and DOWN keys for menu navigation. Press ENTER to choose the option.]";
+            var lines = FiggleFonts.CyberSmall.Render("Welcome").Split('\n').Select(line => line.TrimEnd()).ToArray();
+            var artLines = lines.Where(line => line.Length > 0).ToArray();
+            var artLeft = artLines.Min(line => line.Length - line.TrimStart().Length);
+            var artWidth = artLines.Max(line => line.Length) - artLeft;
+            var artPadding = new string(' ', Math.Max(0, (Console.WindowWidth - artWidth) / 2));
+            var title = string.Join(Environment.NewLine,
+                lines.Select(line => line.Length > 0 ? artPadding + line.Substring(artLeft) : line));
+            var text = Center("[Press ENTER to start.]");
             var delay = 100;
             string[] greyShadows = { BLACK, DARK_GREY, GREY, WHITE };
+            var hintRow = 0;
 
             foreach (var color in greyShadows)
             {
                 Console.SetCursorPosition(0, menuTopPosition);
                 Console.WriteLine(title.Pastel(color).PastelBg(BACKGROUND_GREEN));
-                Console.WriteLine(text.Pastel(DARK_BROWN).PastelBg(BACKGROUND_GREEN));
+                hintRow = Console.CursorTop;
+                Console.WriteLine(text.Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
                 Thread.Sleep(delay);
             }
+            return hintRow;
         }
 
         private static void DisplayImage()

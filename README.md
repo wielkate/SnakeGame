@@ -3,23 +3,28 @@
 This application was developed as part of an academic project for the User Interface (UI) subject. 
 
 
-It's a modernized version of a classic **Snake game** implememted as a console application written in C# (.NET Framework) featuring a keyboard-controlled menu and sound effects, and an optional AI‑powered configuration mode.
+It's a modernized version of a classic **Snake game** implememted as a console application written in C# (.NET 10) featuring a keyboard-controlled menu and sound effects, and an optional AI‑powered configuration mode.
 
 Players can set up the game manually or describe their desired settings in natural language — the app then interprets the description using the Gemini API (Flash‑Lite model) and generates the configuration automatically.
+
+## How it works
+
+Welcome screen → press Enter → choose AI or manual setup → configure → loading screen → play.
 
 ## Features
 
 - **Keyboard‑controlled application**. No input required
 - **AI‑assisted configuration**. Describe the game you want in plain language, and the AI generates the settings
-- **Manual customization**. Choose number of fruits, size and look of the board, snake color and speed
+- **Manual customization**. Choose number of fruits and obstacles, size and look of the board, snake color and speed
 - **Sound effects**. Different sounds for intro, option selection, eating and game ending
+- **Obstacles**. Choose from 0 to 10, placed randomly
 - **Randomized food spawning**  
 - **Score tracking**    
 
 ## Tech stack
 
 - **Language:** C#
-- **Framework:** .NET 4.8.1
+- **Framework:** .NET 10 (Windows)
 - **AI Integration**: Gemini API (gemini-2.5-flash-lite)
 - **Libraries:** Figgle (Generates ASCII art text banners), Pastel (Adds color to console text), Spectre.Console (Building rich console interfaces)
 - **IDE:** Visual Studio
@@ -48,5 +53,5 @@ Clone the repository:
 2. [Jennifer E. Swofford](https://ascii.co.uk/art/snake)
 3. [Snake image](https://www.pngegg.com/en/png-ogczk)
 4. [Sounds](https://mixkit.co/free-sound-effects/)
-5. [Emocji](https://getemoji.com/)
-6. [Emocji](https://www.i2symbol.com/symbols/square)
+5. [Emoji](https://getemoji.com/)
+6. [Square symbols](https://www.i2symbol.com/symbols/square)

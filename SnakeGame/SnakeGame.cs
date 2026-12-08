@@ -15,16 +15,18 @@ namespace SnakeGame
     {
         internal static readonly PointType[,] board = new PointType[BOARD_HEIGHT, BOARD_WIDTH];
 
-        private static readonly int gameOverTextPosition = Math.Max(21, BOARD_HEIGHT + 1); // 20 is side bar size
         private static readonly Random random = new Random();
         private static readonly Snake snake = new Snake();
         private static Direction currentDirection = Direction.Down;
         private static int score = 0;
+        private static int scoreRow;
 
-        internal static void Play()
+        internal static void Play(int row)
         {
+            scoreRow = row;
             DrawBoard();
             snake.DrawSnake();
+            DrawObstacles();
             DrawFruits();
 
             while (true)
@@ -91,6 +93,10 @@ namespace SnakeGame
             {
                 ThrowAnException("Game is over. Don't eat youself!");
             }
+            else if (board[newTop, newLeft] == PointType.Obstacle)
+            {
+                ThrowAnException("Game is over. You just hit an obstacle");
+            }
             else if (board[newTop, newLeft] == PointType.Free)
             {
                 snake.MoveTailToOldHead();
@@ -102,7 +108,7 @@ namespace SnakeGame
                 snake.Grow();
                 snake.MoveHeadTo(newLeft, newTop);
                 DrawFruit();
-                Console.SetCursorPosition(BOARD_WIDTH + 1, 20);
+                Console.SetCursorPosition(BOARD_WIDTH + 1, scoreRow);
                 Console.Write($"Your score is {++score}".Pastel(BLUE));
             }
             else
@@ -110,6 +116,43 @@ namespace SnakeGame
                 ThrowAnException($"Error in ChangePosition() method for arguments {newLeft}, {newTop}");
             }
         }
+        private static void DrawObstacles()
+        {
+            var placed = 0;
+            for (var attempt = 0; attempt < 1000 && placed < OBSTACLES_NUMBER; attempt++)
+            {
+                var fromLeft = (random.Next(1, (BOARD_WIDTH / 2) - 2) * 2) + 1; // odd nums, not next to a wall
+                var fromTop = random.Next(2, BOARD_HEIGHT - 2);
+                var nearStart = fromLeft <= 7 && fromTop <= 6;
+
+                if (nearStart || HasObstacleNearby(fromLeft, fromTop))
+                {
+                    continue;
+                }
+
+                board[fromTop, fromLeft] = PointType.Obstacle;
+                Console.SetCursorPosition(fromLeft, fromTop);
+                Console.Write(OBSTACLE.PastelBg(DARK_BROWN));
+                placed++;
+            }
+        }
+
+        // Obstacles never touch each other or the walls, so every free cell stays reachable
+        private static bool HasObstacleNearby(int fromLeft, int fromTop)
+        {
+            for (var top = fromTop - 1; top <= fromTop + 1; top++)
+            {
+                for (var left = fromLeft - 2; left <= fromLeft + 2; left += 2)
+                {
+                    if (board[top, left] == PointType.Obstacle)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         private static void DrawFruits()
         {
             for (var i = 0; i < FRUITS_NUMBER; i++)
@@ -162,7 +205,7 @@ namespace SnakeGame
         {
             pickSound.Stop();
             gameOverSound.PlaySync();
-            Console.SetCursorPosition(0, gameOverTextPosition);
+            Console.SetCursorPosition(0, Math.Max(scoreRow + 1, BOARD_HEIGHT + 1));
             throw new Exception(message.Pastel(RED));
         }
     }

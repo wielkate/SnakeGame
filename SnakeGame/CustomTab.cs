@@ -10,10 +10,11 @@ namespace SnakeGame
 {
     internal class CustomTab
     {
-        private static readonly Row[] rows = { Row.BoardHeight, Row.BoardWidth, Row.FruitNumber, Row.Speed, Row.Board, Row.Snake };
+        private static readonly Row[] rows = { Row.BoardHeight, Row.BoardWidth, Row.FruitNumber, Row.Obstacles, Row.Speed, Row.Board, Row.Snake };
         private static readonly string[] speed = { "Slow", "Medium", "Fast" };
         private static readonly string[] board = { "Dim", "Normal", "Bright" };
         private static readonly string[] snakeColor = { "White", "Green", "Violet" };
+        private const int MAX_HEIGHT = 30; // 6 rows of 5 lines each
         private static int selectedRowIndex = 0;
         private static int speedIndex = 2;
         private static int boardIndex = 0;
@@ -22,6 +23,9 @@ namespace SnakeGame
         internal static void Tab()
         {
             Console.Clear();
+            // Cap the height, otherwise the layout stretches to fill the whole window
+            var windowHeight = AnsiConsole.Profile.Height;
+            AnsiConsole.Profile.Height = Math.Min(MAX_HEIGHT, windowHeight - 1);
             var layout = CreateLayout();
             AnsiConsole.Write(layout);
             Console.SetCursorPosition(0, 0);
@@ -49,6 +53,7 @@ namespace SnakeGame
                 };
             });
 
+            AnsiConsole.Profile.Height = windowHeight;
             PrepareSnakeGame();
         }
 
@@ -60,6 +65,7 @@ namespace SnakeGame
             BOARD_HEIGHT = 20;
             BOARD_WIDTH = 25;
             FRUITS_NUMBER = 5;
+            OBSTACLES_NUMBER = 5;
             foreach (var row in rows)
             {
                 var updatedPanel = GetUpdatedPanel(row).BorderColor(Color.LightGoldenrod3);
@@ -107,6 +113,8 @@ namespace SnakeGame
                     return GetBoardWidthPanel().BorderColor(Color.Green4);
                 case Row.FruitNumber:
                     return GetFruitNumberPanel().BorderColor(Color.Green4);
+                case Row.Obstacles:
+                    return GetObstaclesPanel().BorderColor(Color.Green4);
                 case Row.Speed:
                     return GetSpeedPanel(speedIndex).BorderColor(Color.Green4);
                 case Row.Board:
@@ -160,6 +168,13 @@ namespace SnakeGame
                         FRUITS_NUMBER = newFruitNumber;
                     }
                     break;
+                case Row.Obstacles:
+                    var newObstaclesNumber = OBSTACLES_NUMBER + value;
+                    if (newObstaclesNumber >= 0 && newObstaclesNumber <= 10)
+                    {
+                        OBSTACLES_NUMBER = newObstaclesNumber;
+                    }
+                    break;
                 case Row.Speed:
                     var newSpeedIndex = speedIndex + value;
                     if (newSpeedIndex >= 0 && newSpeedIndex <= speed.Length - 1)
@@ -191,7 +206,10 @@ namespace SnakeGame
                 new Layout().SplitRows(
                     new Layout(Row.BoardHeight.ToString()),
                     new Layout(Row.BoardWidth.ToString()),
-                    new Layout(Row.FruitNumber.ToString()),
+                    new Layout().SplitColumns( // side by side to fit the window height
+                        new Layout(Row.FruitNumber.ToString()),
+                        new Layout(Row.Obstacles.ToString())
+                    ),
                     new Layout(Row.Speed.ToString()),
                     new Layout(Row.Board.ToString()),
                     new Layout(Row.Snake.ToString())
@@ -238,6 +256,7 @@ Adjust speed to match your skill level.
             layout[Row.BoardHeight.ToString()].Update(boarderHeightPanel);
             layout[Row.BoardWidth.ToString()].Update(boarderWidthPanel);
             layout[Row.FruitNumber.ToString()].Update(fruitNumberPanel);
+            layout[Row.Obstacles.ToString()].Update(GetObstaclesPanel());
             layout[Row.Speed.ToString()].Update(speedPanel);
             layout[Row.Board.ToString()].Update(boarderPanel);
             layout[Row.Snake.ToString()].Update(snakePanel);
@@ -277,6 +296,11 @@ Adjust speed to match your skill level.
             return GetPanel("Fruit number", $"\n- {FRUITS_NUMBER,2} +");
         }
 
+        private static Panel GetObstaclesPanel()
+        {
+            return GetPanel("Obstacles", $"\n- {OBSTACLES_NUMBER,2} +");
+        }
+
         private static Panel GetBoardWidthPanel()
         {
             return GetPanel("Board width", $"\n- {BOARD_WIDTH} +");
@@ -301,7 +325,7 @@ Adjust speed to match your skill level.
             return new Panel(new Rows(first, table))
                 .BorderColor(Color.LightGoldenrod3)
                 .Expand()
-                .Padding(2, 2, 2, 2)
+                .Padding(2, 0, 2, 0)
                 .RoundedBorder();
         }
     }
