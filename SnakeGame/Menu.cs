@@ -14,7 +14,7 @@ namespace SnakeGame
 {
     internal class Menu
     {
-        private static readonly Tab[] tabs = { Tab.Play, Tab.About, Tab.Exit };
+        private static readonly SetupMode[] modes = { SetupMode.AI, SetupMode.Manual };
         private static readonly string asciiChars = " @B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
         private static readonly Bitmap image = new Bitmap("snake.png");
 
@@ -36,39 +36,45 @@ namespace SnakeGame
 
             do
             {
-                DisplayWelcomeText(); // Blinking till you press the key
+                while (!Console.KeyAvailable)
+                {
+                    DisplayWelcomeText(); // Blinking till you press the key
+                }
             }
-            while (!Console.KeyAvailable);
+            while (Console.ReadKey(true).Key != ConsoleKey.Enter);
             menuTopPosition += 3;
             ClearConsoleAtLine(menuTopPosition);
             introSound.Stop();
 
-            var key = Console.ReadKey(true).Key;
-            while (key != ConsoleKey.Enter)
+            ConsoleKey key;
+            do
             {
-                pickSound.PlaySync();
-                selectedIndex = SelectIndex(key);
                 DisplayMenuOptions();
                 key = Console.ReadKey(true).Key;
+                if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
+                {
+                    pickSound.PlaySync();
+                    selectedIndex = SelectIndex(key);
+                }
             }
+            while (key != ConsoleKey.Enter);
 
-            await DisplayTab(tabs[selectedIndex]);
+            await StartGame(modes[selectedIndex]);
         }
 
-        private static async Task DisplayTab(Tab tab)
+        private static async Task StartGame(SetupMode mode)
         {
             selectSound.PlaySync();
-            if (tab == Tab.Play)
+            if (mode == SetupMode.AI)
             {
                 await ChatbotTab.TabAsync();
-                //CustomTab.Tab();
-                LoadingTab();
-                PlayTab();
             }
-            else if (tab == Tab.About)
+            else
             {
-                await AboutTab();
+                CustomTab.Tab();
             }
+            LoadingTab();
+            PlayTab();
         }
 
         private static void PlayTab()
@@ -136,38 +142,13 @@ namespace SnakeGame
             countdownSound.Stop();
         }
 
-        private static async Task AboutTab()
-        {
-            var title = FiggleFonts.Broadway.Render("ABOUT");
-            var text = $@"
-This application was developed as part of an academic project for the User Interface (UI) subject.
-
-{"\x1b[1m\x1b[4mResources\x1b[0m"}:
-
-1. {"https://paulbourke.net/dataformats/asciiart/".Pastel(BLUE)} (ASCII Characters)
-2. {"https://ascii.co.uk/art/snake".Pastel(BLUE)} (Jennifer E. Swofford)
-3. {"https://www.pngegg.com/en/png-ogczk".Pastel(BLUE)} (Snake image)
-4. {"https://mixkit.co/free-sound-effects/".Pastel(BLUE)} (Sounds)
-5. {"https://getemoji.com/".Pastel(BLUE)} (Emoji)
-6. {"https://www.i2symbol.com/symbols/square".Pastel(BLUE)} (Emocji)
-
-{"[Press any key to return back to the menu.]".Pastel(DARK_BLUE)}";
-
-            ClearConsole(BACKGROUND_BLUE);
-            Console.WriteLine(title.PastelBg(BACKGROUND_BLUE));
-            Console.WriteLine(text.PastelBg(BACKGROUND_BLUE));
-
-            _ = Console.ReadKey(true);
-            await MainTab();
-        }
-
         private static int SelectIndex(ConsoleKey key)
         {
             switch (key)
             {
                 case ConsoleKey.UpArrow when selectedIndex != 0:
                     return --selectedIndex;
-                case ConsoleKey.DownArrow when selectedIndex != tabs.Length - 1:
+                case ConsoleKey.DownArrow when selectedIndex != modes.Length - 1:
                     return ++selectedIndex;
                 default:
                     return selectedIndex;
@@ -178,18 +159,17 @@ This application was developed as part of an academic project for the User Inter
         private static void DisplayMenuOptions()
         {
             Console.SetCursorPosition(0, menuTopPosition);
-            for (int i = 0; i < tabs.Length; i++)
+            for (int i = 0; i < modes.Length; i++)
             {
-                var option = tabs[i];
-                var color = (i == selectedIndex) ? (option == Tab.Exit ? RED : GREEN) : WHITE;
-                Console.WriteLine($"<< {option} >>".Pastel(color));
+                var color = (i == selectedIndex) ? GREEN : WHITE;
+                Console.WriteLine($"<< {modes[i]} setup >>".Pastel(color));
             }
         }
 
         private static void DisplayWelcomeText()
         {
             var title = FiggleFonts.CyberSmall.Render("                Welcome");
-            var text = "[Use the UP and DOWN keys for menu navigation. Press ENTER to choose the option.]";
+            var text = "[Press ENTER to start.]";
             var delay = 100;
             string[] greyShadows = { BLACK, DARK_GREY, GREY, WHITE };
 

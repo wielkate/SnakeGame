@@ -31,11 +31,10 @@
             Message
         }
 
-        internal enum Tab
+        internal enum SetupMode
         {
-            Play,
-            About,
-            Exit,
+            AI,
+            Manual
         }
     }
 }

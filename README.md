@@ -7,6 +7,10 @@ It's a modernized version of a classic **Snake game** implememted as a console a
 
 Players can set up the game manually or describe their desired settings in natural language — the app then interprets the description using the Gemini API (Flash‑Lite model) and generates the configuration automatically.
 
+## How it works
+
+Welcome screen → press Enter → choose AI or manual setup → configure → loading screen → play.
+
 ## Features
 
 - **Keyboard‑controlled application**. No input required
@@ -48,5 +52,5 @@ Clone the repository:
 2. [Jennifer E. Swofford](https://ascii.co.uk/art/snake)
 3. [Snake image](https://www.pngegg.com/en/png-ogczk)
 4. [Sounds](https://mixkit.co/free-sound-effects/)
-5. [Emocji](https://getemoji.com/)
-6. [Emocji](https://www.i2symbol.com/symbols/square)
+5. [Emoji](https://getemoji.com/)
+6. [Square symbols](https://www.i2symbol.com/symbols/square)
