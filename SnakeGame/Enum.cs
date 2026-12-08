@@ -2,23 +2,6 @@
 {
     internal class Enum
     {
-        internal enum Direction
-        {
-            Up,
-            Down,
-            Left,
-            Right
-        }
-
-        internal enum PointType
-        {
-            Free,
-            Wall,
-            Fruit,
-            Snake,
-            Obstacle
-        }
-
         internal enum Row
         {
             BoardHeight,

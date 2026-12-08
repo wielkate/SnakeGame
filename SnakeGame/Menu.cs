@@ -1,14 +1,15 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Figgle;
 using Pastel;
+using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Enum;
-using static SnakeGame.Parameters;
 using static SnakeGame.Sounds;
 
 namespace SnakeGame
@@ -17,7 +18,7 @@ namespace SnakeGame
     {
         private static readonly SetupMode[] modes = { SetupMode.AI, SetupMode.Manual };
         private static readonly string asciiChars = " @B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
-        private static readonly Bitmap image = new Bitmap("snake.png");
+        private static readonly Bitmap image = new Bitmap(Path.Combine(AppContext.BaseDirectory, "snake.png"));
 
         private static readonly string[] facts =
         {
@@ -77,21 +78,14 @@ namespace SnakeGame
         private static async Task StartGame(SetupMode mode)
         {
             selectSound.PlaySync();
-            if (mode == SetupMode.AI)
-            {
-                await ChatbotTab.TabAsync();
-            }
-            else
-            {
-                CustomTab.Tab();
-            }
+            var settings = mode == SetupMode.AI ? await ChatbotTab.TabAsync() : CustomTab.Tab();
             LoadingTab();
-            PlayTab();
+            PlayTab(settings);
         }
 
-        private static void PlayTab()
+        private static void PlayTab(GameSettings settings)
         {
-            var offset = new string(' ', BOARD_WIDTH);
+            var offset = new string(' ', settings.BoardWidth * 2);
             var title = $@"                                                                                                                                                                                                                                                                                      
 {offset}                      __    __    __    __
 {offset}                     /  \  /  \  /  \  /  \
@@ -116,14 +110,7 @@ namespace SnakeGame
             var scoreRow = Console.CursorTop;
             Console.WriteLine($"{offset} {"Your score is 0".Pastel(BLUE)}");
 
-            try
-            {
-                SnakeGame.Play(scoreRow);
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
+            new ConsoleGame(settings, scoreRow).Play();
         }
 
         private static void LoadingTab()
@@ -259,7 +246,7 @@ namespace SnakeGame
 
         private static void SetupConsole()
         {
-            Console.Title = CONSOLE_TITLE;
+            Console.Title = "Snake game";
             Console.OutputEncoding = Encoding.UTF8;
             Console.CursorVisible = false;
         }

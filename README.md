@@ -1,5 +1,7 @@
 # 🐍 SnakeGame
 
+![CI](https://github.com/wielkate/SnakeGame/actions/workflows/ci.yml/badge.svg)
+
 This application was developed as part of an academic project for the User Interface (UI) subject. 
 
 
@@ -29,6 +31,12 @@ Welcome screen → press Enter → choose AI or manual setup → configure → l
 - **Libraries:** Figgle (Generates ASCII art text banners), Pastel (Adds color to console text), Spectre.Console (Building rich console interfaces)
 - **IDE:** Visual Studio
 
+## Project structure
+
+- `SnakeGame.Core`: game rules and settings validation, with no console or I/O
+- `SnakeGame`: the Windows console app
+- `SnakeGame.Tests`: xUnit tests for the core
+
 ## UI Screens
 
 <img width="1471" height="713" alt="image" src="https://github.com/user-attachments/assets/6c4ead3e-d13a-407c-b366-a1db4e34c42d" />
@@ -42,10 +50,28 @@ Welcome screen → press Enter → choose AI or manual setup → configure → l
 
 ## Installation
 
+Requires Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
 Clone the repository:
    ```bash
    git clone https://github.com/wielkate/SnakeGame.git
   ```
+
+Run the game:
+```bash
+dotnet run --project SnakeGame
+```
+
+Run the tests:
+```bash
+dotnet test
+```
+
+The AI setup needs a Gemini API key in the `GEMINI_API_KEY` environment variable (`GEMINI_MODEL` optionally overrides the model). Without it the game uses the default settings.
+
+```powershell
+$env:GEMINI_API_KEY = "your-key"
+```
 
 ### Resources
 
