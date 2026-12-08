@@ -3,7 +3,7 @@
 This application was developed as part of an academic project for the User Interface (UI) subject. 
 
 
-It's a modernized version of a classic **Snake game** implememted as a console application written in C# (.NET Framework) featuring a keyboard-controlled menu and sound effects, and an optional AI‑powered configuration mode.
+It's a modernized version of a classic **Snake game** implememted as a console application written in C# (.NET 10) featuring a keyboard-controlled menu and sound effects, and an optional AI‑powered configuration mode.
 
 Players can set up the game manually or describe their desired settings in natural language — the app then interprets the description using the Gemini API (Flash‑Lite model) and generates the configuration automatically.
 
@@ -19,7 +19,7 @@ Players can set up the game manually or describe their desired settings in natur
 ## Tech stack
 
 - **Language:** C#
-- **Framework:** .NET 4.8.1
+- **Framework:** .NET 10 (Windows)
 - **AI Integration**: Gemini API (gemini-2.5-flash-lite)
 - **Libraries:** Figgle (Generates ASCII art text banners), Pastel (Adds color to console text), Spectre.Console (Building rich console interfaces)
 - **IDE:** Visual Studio
