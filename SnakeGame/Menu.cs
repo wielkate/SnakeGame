@@ -105,8 +105,8 @@ namespace SnakeGame
 {offset} Get ready to slither, eat, and grow! 
 {offset} Guide your snake across the board using arrows, gobbling up treats 
 {offset} to grow longer and score higher. 
-{offset} But watch out — running into walls or your own tail will end 
-{offset} the game!
+{offset} But watch out — running into walls, obstacles or your own tail 
+{offset} will end the game!
 
 {offset} Hope you enjoy playing the game as much as I enjoyed developing it!
 {offset} Happy snake guiding!

@@ -18,6 +18,7 @@ namespace SnakeGame
         public int BoardHeight { get; set; } = 20;
         public int BoardWidth { get; set; } = 25;
         public int FruitsNumber { get; set; } = 5;
+        public int ObstaclesNumber { get; set; } = 5;
         public string Speed { get; set; } = "Fast";
     }
 }

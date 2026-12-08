@@ -148,6 +148,7 @@ Try mentioning things like:
   Bright, or just Normal  
 • [deeppink1_1]Fruit amount[/] — Few, Many, or A Lot 
   (for maximum snacking)
+• [deeppink1_1]Obstacles[/] — None, Few, or Many
 
 Skip anything you like; I'll fill in the rest with smart AI defaults.
 
@@ -192,6 +193,7 @@ Press [invert] ENTER [/] to command your digital serpent [/]
             SNAKE_BODY = chooseSnakeBody[settings.SnakeColor];
 
             FRUITS_NUMBER = settings.FruitsNumber;
+            OBSTACLES_NUMBER = Math.Clamp(settings.ObstaclesNumber, 0, 10);
             BOARD_HEIGHT = settings.BoardHeight;
             BOARD_WIDTH = settings.BoardWidth * 2; // use even numbers
 

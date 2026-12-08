@@ -15,7 +15,8 @@
             Free,
             Wall,
             Fruit,
-            Snake
+            Snake,
+            Obstacle
         }
 
         internal enum Row
@@ -23,6 +24,7 @@
             BoardHeight,
             BoardWidth,
             FruitNumber,
+            Obstacles,
             Speed,
             Board,
             Snake,

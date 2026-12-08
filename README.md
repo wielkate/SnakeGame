@@ -15,8 +15,9 @@ Welcome screen → press Enter → choose AI or manual setup → configure → l
 
 - **Keyboard‑controlled application**. No input required
 - **AI‑assisted configuration**. Describe the game you want in plain language, and the AI generates the settings
-- **Manual customization**. Choose number of fruits, size and look of the board, snake color and speed
+- **Manual customization**. Choose number of fruits and obstacles, size and look of the board, snake color and speed
 - **Sound effects**. Different sounds for intro, option selection, eating and game ending
+- **Obstacles**. Choose from 0 to 10, placed randomly
 - **Randomized food spawning**  
 - **Score tracking**    
 
