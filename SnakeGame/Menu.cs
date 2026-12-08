@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,6 +31,7 @@ namespace SnakeGame
 
         private static int selectedIndex = 0;
         private static int menuTopPosition;
+        private static int menuCenter;
 
         internal static async Task Display()
         {
@@ -44,15 +46,16 @@ namespace SnakeGame
             ClearConsole(BACKGROUND_GREEN);
             DisplayImage();
 
+            var hintPosition = 0;
             do
             {
                 while (!Console.KeyAvailable)
                 {
-                    DisplayWelcomeText(); // Blinking till you press the key
+                    hintPosition = DisplayWelcomeText(); // Blinking till you press the key
                 }
             }
             while (Console.ReadKey(true).Key != ConsoleKey.Enter);
-            menuTopPosition += 3;
+            menuTopPosition = hintPosition > 0 ? hintPosition : menuTopPosition + 3;
             ClearConsoleAtLine(menuTopPosition);
             introSound.Stop();
 
@@ -173,14 +176,22 @@ namespace SnakeGame
             for (int i = 0; i < modes.Length; i++)
             {
                 var color = (i == selectedIndex) ? GREEN : WHITE;
-                Console.WriteLine($"<< {modes[i]} setup >>".Pastel(color));
+                var option = $"<< {modes[i]} setup >>";
+                var padding = new string(' ', Math.Max(0, menuCenter - (option.Length / 2)));
+                Console.WriteLine(padding + option.Pastel(color));
             }
         }
 
-        private static void DisplayWelcomeText()
+        private static int DisplayWelcomeText()
         {
             var title = FiggleFonts.CyberSmall.Render("                Welcome");
             var text = "[Press ENTER to start.]";
+            var titleLines = title.Split('\n').Where(line => !string.IsNullOrWhiteSpace(line)).ToArray();
+            var titleLeft = titleLines.Min(line => line.Length - line.TrimStart().Length);
+            var titleRight = titleLines.Max(line => line.TrimEnd().Length);
+            menuCenter = (titleLeft + titleRight) / 2;
+            var textPadding = new string(' ', Math.Max(0, menuCenter - (text.Length / 2)));
+            var hintRow = 0;
             var delay = 100;
             string[] greyShadows = { BLACK, DARK_GREY, GREY, WHITE };
 
@@ -188,9 +199,11 @@ namespace SnakeGame
             {
                 Console.SetCursorPosition(0, menuTopPosition);
                 Console.WriteLine(title.Pastel(color).PastelBg(BACKGROUND_GREEN));
-                Console.WriteLine(text.Pastel(DARK_BROWN).PastelBg(BACKGROUND_GREEN));
+                hintRow = Console.CursorTop;
+                Console.WriteLine((textPadding + text).Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
                 Thread.Sleep(delay);
             }
+            return hintRow;
         }
 
         private static void DisplayImage()
