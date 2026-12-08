@@ -18,6 +18,16 @@ namespace SnakeGame
         private static readonly string asciiChars = " @B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
         private static readonly Bitmap image = new Bitmap("snake.png");
 
+        private static readonly string[] facts =
+        {
+            "The first Snake-type game was the arcade game Blockade, released by Gremlin in 1976.",
+            "Atari brought the Blockade idea to home consoles with Surround in 1977.",
+            "In the 1982 arcade game Nibbler, players could score over a billion points.",
+            "A Snake game called Nibbles came with MS-DOS as a QBasic sample program.",
+            "Nokia made Snake famous by preloading it on the Nokia 6110 in 1997.",
+            "Snake II was one of the games on the legendary Nokia 3310."
+        };
+
         private static int selectedIndex = 0;
         private static int menuTopPosition;
 
@@ -120,17 +130,13 @@ namespace SnakeGame
             var delay = 40;
             var barLength = 100;
             var offset = new string(' ', (Console.WindowWidth - barLength) / 2);
-            var text = $@"
-                                                        Loading...
-
-
-            Do you know that the very first Snake-type game was an arcade game called Blockade. 
-            It was created by Gremlin way back in {"1976".Pastel(GREEN)}.
-";
+            var fact = facts[new Random().Next(facts.Length)];
 
             ClearConsole(BACKGROUND_GREEN);
             Console.SetCursorPosition(0, (Console.WindowHeight / 2) - 8);
-            Console.WriteLine(text.PastelBg(BACKGROUND_GREEN));
+            Console.WriteLine(Center("Loading...").PastelBg(BACKGROUND_GREEN));
+            Console.WriteLine();
+            Console.WriteLine(Center($"Did you know? {fact}").PastelBg(BACKGROUND_GREEN));
             for (var i = 0; i <= barLength; i++)
             {
                 var fillPart = new string(' ', i).PastelBg(DARK_BROWN);
@@ -140,6 +146,11 @@ namespace SnakeGame
                 Thread.Sleep(delay);
             }
             countdownSound.Stop();
+        }
+
+        private static string Center(string text)
+        {
+            return new string(' ', Math.Max(0, (Console.WindowWidth - text.Length) / 2)) + text;
         }
 
         private static int SelectIndex(ConsoleKey key)
