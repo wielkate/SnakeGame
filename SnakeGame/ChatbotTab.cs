@@ -49,7 +49,7 @@ namespace SnakeGame
             GameSettings settings;
             try
             {
-                settings = GameSettings.Parse(await AI.Call(message.ToString()));
+                settings = await AI.Configure(message.ToString());
             }
             catch (Exception e)
             {

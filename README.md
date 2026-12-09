@@ -33,9 +33,19 @@ Welcome screen → press Enter → choose AI or manual setup → configure → l
 
 ## Project structure
 
-- `SnakeGame.Core`: game rules and settings validation, with no console or I/O
+- `SnakeGame.Core`: game rules, settings validation and the Gemini client (the only network access), with no console
 - `SnakeGame`: the Windows console app
 - `SnakeGame.Tests`: xUnit tests for the core
+
+## How the AI setup stays reliable
+
+A language model is an unreliable dependency, so the game never trusts it:
+
+- **Structured output.** Gemini is asked for JSON that matches a schema built from `GameSettings`, so the allowed ranges and choices have one source of truth.
+- **Instructions and user text travel separately.** The description goes in the user message, not into the prompt.
+- **Validation anyway.** Whatever comes back is parsed leniently and clamped into range; anything unreadable gives the default settings.
+- **Retries.** Timeouts, dropped connections, `429` and `5xx` are retried up to three times with a growing delay. Errors a retry cannot fix (a bad key, a bad request) fail at once, and the player is told why.
+- **Tested without the network.** `GeminiClientTests` replaces the HTTP layer with a fake handler.
 
 ## UI Screens
 
