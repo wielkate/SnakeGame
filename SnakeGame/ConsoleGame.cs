@@ -31,6 +31,7 @@ namespace SnakeGame
 
         internal void Play()
         {
+            Console.CursorVisible = false;
             DrawBoard();
             var direction = game.Direction;
 
