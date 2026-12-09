@@ -1,101 +1,42 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net.Http;
-using System.Security.Policy;
-using System.Text;
-using System.Text.Json.Serialization;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using Spectre.Console;
-using static SnakeGame.Auth;
-using static SnakeGame.Enum;
-using static SnakeGame.Parameters;
-using static SnakeGame.Sounds;
 
 namespace SnakeGame
 {
     internal class AI
     {
+        private const string URL = "https://generativelanguage.googleapis.com/v1beta/models";
+        private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
+        /// <summary>Returns the model's text, or throws if the request fails.</summary>
         internal static async Task<string> Call(string text)
         {
-            var prompt = CreatePrompt(text);
-            var requestBody = GetRequestBody(prompt);
-
-            using (var client = new HttpClient())
+            var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            if (string.IsNullOrWhiteSpace(key))
             {
-                client.DefaultRequestHeaders.Add("x-goog-api-key", GEMINI_API_KEY);
-                var json = JsonConvert.SerializeObject(requestBody);
-                var content = new StringContent(json, Encoding.UTF8, "application/json");
-                var response = await client.PostAsync(
-                    $"{GEMINI_URL}/{MODEL}:generateContent",
-                    content
-                );
-                response.EnsureSuccessStatusCode();
-
-                var responseBody = await response.Content.ReadAsStringAsync();
-                var result = ExtractText(responseBody);
-                Console.WriteLine(result);
-
-                return result;
+                throw new InvalidOperationException("GEMINI_API_KEY is not set.");
             }
-        }
 
-        private static object GetRequestBody(string text)
-        {
-            return new
+            var model = Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
+            var request = new HttpRequestMessage(HttpMethod.Post, $"{URL}/{model}:generateContent")
             {
-                contents = new[]
-                {
-                new
-                {
-                    parts = new[]
-                    {
-                        new { text = text }
-                    }
-                }
-            }
+                Content = JsonContent.Create(new { contents = new[] { new { parts = new[] { new { text = CreatePrompt(text) } } } } }),
             };
-        }
+            request.Headers.Add("x-goog-api-key", key);
 
-        private static string ExtractText(string responseBody)
-        {
-            var result = JsonConvert.DeserializeObject<GeminiResponse>(responseBody);
+            var response = await client.SendAsync(request);
+            response.EnsureSuccessStatusCode();
 
-            if (result == null || result.Candidates == null || result.Candidates.Count == 0)
-                return string.Empty;
-
-            var candidate = result.Candidates[0];
-
-            if (candidate.Content == null || candidate.Content.Parts == null || candidate.Content.Parts.Count == 0)
-                return string.Empty;
-
-            return candidate.Content.Parts[0].Text ?? string.Empty;
-        }
-
-        public class GeminiResponse
-        {
-            [JsonProperty("candidates")]
-            public List<Candidate> Candidates { get; set; }
-        }
-
-        public class Candidate
-        {
-            [JsonProperty("content")]
-            public Content Content { get; set; }
-        }
-
-        public class Content
-        {
-            [JsonProperty("parts")]
-            public List<Part> Parts { get; set; }
-        }
-
-        public class Part
-        {
-            [JsonProperty("text")]
-            public string Text { get; set; }
+            using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return body.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
         }
 
         private static string CreatePrompt(string text)

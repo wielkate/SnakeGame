@@ -1,18 +1,16 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using Spectre.Console;
+using SnakeGame.Core;
 using static SnakeGame.Enum;
-using static SnakeGame.Parameters;
 
 namespace SnakeGame
 {
     internal class ChatbotTab
     {
-        internal static async Task TabAsync()
+        internal static async Task<GameSettings> TabAsync()
         {
             Console.Clear();
             var layout = CreateLayout();
@@ -48,15 +46,21 @@ namespace SnakeGame
             });
 
 
+            GameSettings settings;
             try
             {
-                string modelResponse = await AI.Call(message.ToString());
-                PrepareSnakeGame(modelResponse);
+                settings = GameSettings.Parse(await AI.Call(message.ToString()));
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                PrepareSnakeGame("{}"); // AI is unavailable, use default settings
+                // The game stays playable without the AI, but say why it was skipped
+                AnsiConsole.MarkupLine($"[yellow]AI setup failed, using defaults: {Markup.Escape(e.Message)}[/]");
+                Thread.Sleep(3000);
+                settings = new GameSettings();
             }
+
+            AnsiConsole.Clear();
+            return settings;
         }
 
         private static Layout CreateLayout()
@@ -160,46 +164,5 @@ Press [invert] ENTER [/] to command your digital serpent [/]
                 .Expand()
                 .RoundedBorder();
         }
-
-        private static void PrepareSnakeGame(string response)
-        {
-            string cleaned = response
-                .Replace("```json", "")
-                .Replace("```", "")
-                .Trim();
-
-            GameSettings settings = JsonConvert.DeserializeObject<GameSettings>(cleaned);
-
-            var chooseSpeed = new Dictionary<string, int>(){
-                {"Slow", SPEED_SLOW},
-                {"Medium", SPEED_MEDIUM},
-                {"Fast", SPEED_FAST} };
-            var chooseBoard = new Dictionary<string, string>(){
-                {"Dim", BOARD_DIM},
-                {"Normal", BOARD_NORMAL},
-                {"Bright", BOARD_BRIGHT} };
-            var chooseSnakeHead = new Dictionary<string, string>(){
-                {"White", SNAKE_HEAD_WHITE},
-                {"Green", SNAKE_HEAD_GREEN},
-                {"Violet", SNAKE_HEAD_VIOLET} };
-            var chooseSnakeBody = new Dictionary<string, string>(){
-                {"White", SNAKE_BODY_WHITE},
-                {"Green", SNAKE_BODY_GREEN},
-                {"Violet", SNAKE_BODY_VIOLET} };
-
-            TIMEOUT = chooseSpeed[settings.Speed];
-            BOARD = chooseBoard[settings.BoardColor];
-            SNAKE_HEAD = chooseSnakeHead[settings.SnakeColor];
-            SNAKE_BODY = chooseSnakeBody[settings.SnakeColor];
-
-            FRUITS_NUMBER = settings.FruitsNumber;
-            OBSTACLES_NUMBER = Math.Clamp(settings.ObstaclesNumber, 0, 10);
-            BOARD_HEIGHT = settings.BoardHeight;
-            BOARD_WIDTH = settings.BoardWidth * 2; // use even numbers
-
-            Console.CursorVisible = false;
-            AnsiConsole.Clear();
-        }
     }
 }
-

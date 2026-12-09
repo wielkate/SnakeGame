@@ -1,9 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Linq;
 using Spectre.Console;
+using SnakeGame.Core;
 using static SnakeGame.Enum;
-using static SnakeGame.Parameters;
 using static SnakeGame.Sounds;
 
 namespace SnakeGame
@@ -11,16 +10,14 @@ namespace SnakeGame
     internal class CustomTab
     {
         private static readonly Row[] rows = { Row.BoardHeight, Row.BoardWidth, Row.FruitNumber, Row.Obstacles, Row.Speed, Row.Board, Row.Snake };
-        private static readonly string[] speed = { "Slow", "Medium", "Fast" };
-        private static readonly string[] board = { "Dim", "Normal", "Bright" };
-        private static readonly string[] snakeColor = { "White", "Green", "Violet" };
+        private static readonly string[] speed = System.Enum.GetNames<Speed>();
+        private static readonly string[] board = System.Enum.GetNames<BoardStyle>();
+        private static readonly string[] snakeColor = System.Enum.GetNames<SnakeColor>();
         private const int MAX_HEIGHT = 30; // 6 rows of 5 lines each
+        private static GameSettings settings = new GameSettings();
         private static int selectedRowIndex = 0;
-        private static int speedIndex = 2;
-        private static int boardIndex = 0;
-        private static int snakeColorIndex = 1;
 
-        internal static void Tab()
+        internal static GameSettings Tab()
         {
             Console.Clear();
             // Cap the height, otherwise the layout stretches to fill the whole window
@@ -54,18 +51,14 @@ namespace SnakeGame
             });
 
             AnsiConsole.Profile.Height = windowHeight;
-            PrepareSnakeGame();
+            selectSound.PlaySync();
+            AnsiConsole.Clear();
+            return settings;
         }
 
         private static void DiscardChanges(Layout layout)
         {
-            speedIndex = 2;
-            boardIndex = 0;
-            snakeColorIndex = 1;
-            BOARD_HEIGHT = 20;
-            BOARD_WIDTH = 25;
-            FRUITS_NUMBER = 5;
-            OBSTACLES_NUMBER = 5;
+            settings = new GameSettings();
             foreach (var row in rows)
             {
                 var updatedPanel = GetUpdatedPanel(row).BorderColor(Color.LightGoldenrod3);
@@ -73,56 +66,20 @@ namespace SnakeGame
             }
         }
 
-        private static void PrepareSnakeGame()
-        {
-            var chooseSpeed = new Dictionary<string, int>(){
-                {"Slow", SPEED_SLOW},
-                {"Medium", SPEED_MEDIUM},
-                {"Fast", SPEED_FAST} };
-            var chooseBoard = new Dictionary<string, string>(){
-                {"Dim", BOARD_DIM},
-                {"Normal", BOARD_NORMAL},
-                {"Bright", BOARD_BRIGHT} };
-            var chooseSnakeHead = new Dictionary<string, string>(){
-                {"White", SNAKE_HEAD_WHITE},
-                {"Green", SNAKE_HEAD_GREEN},
-                {"Violet", SNAKE_HEAD_VIOLET} };
-            var chooseSnakeBody = new Dictionary<string, string>(){
-                {"White", SNAKE_BODY_WHITE},
-                {"Green", SNAKE_BODY_GREEN},
-                {"Violet", SNAKE_BODY_VIOLET} };
-
-            TIMEOUT = chooseSpeed[speed[speedIndex]];
-            BOARD = chooseBoard[board[boardIndex]];
-            SNAKE_HEAD = chooseSnakeHead[snakeColor[snakeColorIndex]];
-            SNAKE_BODY = chooseSnakeBody[snakeColor[snakeColorIndex]];
-            BOARD_WIDTH *= 2; // use even numbers
-
-            Console.CursorVisible = false;
-            selectSound.PlaySync();
-            AnsiConsole.Clear();
-        }
-
         private static Panel GetUpdatedPanel(Row layoutName)
         {
-            switch (layoutName)
+            var panel = layoutName switch
             {
-                case Row.BoardHeight:
-                    return GetBoarderHeightPanel().BorderColor(Color.Green4);
-                case Row.BoardWidth:
-                    return GetBoardWidthPanel().BorderColor(Color.Green4);
-                case Row.FruitNumber:
-                    return GetFruitNumberPanel().BorderColor(Color.Green4);
-                case Row.Obstacles:
-                    return GetObstaclesPanel().BorderColor(Color.Green4);
-                case Row.Speed:
-                    return GetSpeedPanel(speedIndex).BorderColor(Color.Green4);
-                case Row.Board:
-                    return GetBoardPanel(boardIndex).BorderColor(Color.Green4);
-                case Row.Snake:
-                    return GetSnakeColorPanel(snakeColorIndex).BorderColor(Color.Green4);
+                Row.BoardHeight => GetBoarderHeightPanel(),
+                Row.BoardWidth => GetBoardWidthPanel(),
+                Row.FruitNumber => GetFruitNumberPanel(),
+                Row.Obstacles => GetObstaclesPanel(),
+                Row.Speed => GetSpeedPanel(),
+                Row.Board => GetBoardPanel(),
+                Row.Snake => GetSnakeColorPanel(),
+                _ => throw new ArgumentOutOfRangeException(nameof(layoutName)),
             };
-            return null;
+            return panel.BorderColor(Color.Green4);
         }
 
         private static int SelectRow(ConsoleKey key)
@@ -143,61 +100,27 @@ namespace SnakeGame
             return selectedRowIndex;
         }
 
-        private static void ChangeValue(int value)
+        private static void ChangeValue(int step)
         {
-            switch (rows[selectedRowIndex])
+            // Normalize() keeps numbers within their limits
+            settings = (rows[selectedRowIndex] switch
             {
-                case Row.BoardHeight:
-                    var newHeight = BOARD_HEIGHT + value;
-                    if (newHeight >= 15 && newHeight <= 28)
-                    {
-                        BOARD_HEIGHT = newHeight;
-                    }
-                    break;
-                case Row.BoardWidth:
-                    var newWidth = BOARD_WIDTH + value;
-                    if (newWidth >= 15 && newWidth <= 26)
-                    {
-                        BOARD_WIDTH = newWidth;
-                    }
-                    break;
-                case Row.FruitNumber:
-                    var newFruitNumber = FRUITS_NUMBER + value;
-                    if (newFruitNumber >= 1 && newFruitNumber <= 9)
-                    {
-                        FRUITS_NUMBER = newFruitNumber;
-                    }
-                    break;
-                case Row.Obstacles:
-                    var newObstaclesNumber = OBSTACLES_NUMBER + value;
-                    if (newObstaclesNumber >= 0 && newObstaclesNumber <= 10)
-                    {
-                        OBSTACLES_NUMBER = newObstaclesNumber;
-                    }
-                    break;
-                case Row.Speed:
-                    var newSpeedIndex = speedIndex + value;
-                    if (newSpeedIndex >= 0 && newSpeedIndex <= speed.Length - 1)
-                    {
-                        speedIndex = newSpeedIndex;
-                    }
-                    break;
+                Row.BoardHeight => settings with { BoardHeight = settings.BoardHeight + step },
+                Row.BoardWidth => settings with { BoardWidth = settings.BoardWidth + step },
+                Row.FruitNumber => settings with { FruitsNumber = settings.FruitsNumber + step },
+                Row.Obstacles => settings with { ObstaclesNumber = settings.ObstaclesNumber + step },
+                Row.Speed => settings with { Speed = Move(settings.Speed, step) },
+                Row.Board => settings with { BoardColor = Move(settings.BoardColor, step) },
+                Row.Snake => settings with { SnakeColor = Move(settings.SnakeColor, step) },
+                _ => settings,
+            }).Normalize();
+        }
 
-                case Row.Board:
-                    var newBoardIndex = boardIndex + value;
-                    if (newBoardIndex >= 0 && newBoardIndex <= board.Length - 1)
-                    {
-                        boardIndex = newBoardIndex;
-                    }
-                    break;
-                case Row.Snake:
-                    var newSnakeColorIndex = snakeColorIndex + value;
-                    if (newSnakeColorIndex >= 0 && newSnakeColorIndex <= snakeColor.Length - 1)
-                    {
-                        snakeColorIndex = newSnakeColorIndex;
-                    }
-                    break;
-            };
+        // Stays on the first or last option instead of leaving the list
+        private static T Move<T>(T value, int step) where T : struct, System.Enum
+        {
+            var next = (T)(object)((int)(object)value + step);
+            return System.Enum.IsDefined(next) ? next : value;
         }
 
         private static Layout CreateLayout()
@@ -217,15 +140,15 @@ namespace SnakeGame
                 new Layout(Row.Info.ToString())
                 );
 
-            var boardDim = string.Concat(Enumerable.Repeat(BOARD_DIM, 5));
-            var boardNormal = string.Concat(Enumerable.Repeat(BOARD_NORMAL, 5));
-            var boardBright = string.Concat(Enumerable.Repeat(BOARD_BRIGHT, 5));
+            var boardDim = string.Concat(Enumerable.Repeat(Theme.Board(BoardStyle.Dim), 5));
+            var boardNormal = string.Concat(Enumerable.Repeat(Theme.Board(BoardStyle.Normal), 5));
+            var boardBright = string.Concat(Enumerable.Repeat(Theme.Board(BoardStyle.Bright), 5));
             var table = new Table()
                     .AddColumns("", "[bold mistyrose1]Snake[/]", "", "[bold mistyrose1]Board[/]")
                     .AddEmptyRow()
-                    .AddRow("[mediumpurple2]Violet[/]", $"{SNAKE_HEAD_VIOLET}{SNAKE_BODY_VIOLET}{SNAKE_BODY_VIOLET}", "[mistyrose1]Bright[/]", $"{boardBright}")
-                    .AddRow("[green4]Green[/]", $"{SNAKE_HEAD_GREEN}{SNAKE_BODY_GREEN}{SNAKE_BODY_GREEN}", "[mistyrose1]Normal[/]", $"{boardNormal}")
-                    .AddRow("[white]White[/]", $"{SNAKE_HEAD_WHITE}{SNAKE_BODY_WHITE}{SNAKE_BODY_WHITE}", "[mistyrose1]Dim[/]", $"{boardDim}")
+                    .AddRow("[mediumpurple2]Violet[/]", $"{Theme.Head(SnakeColor.Violet)}{Theme.Body(SnakeColor.Violet)}{Theme.Body(SnakeColor.Violet)}", "[mistyrose1]Bright[/]", $"{boardBright}")
+                    .AddRow("[green4]Green[/]", $"{Theme.Head(SnakeColor.Green)}{Theme.Body(SnakeColor.Green)}{Theme.Body(SnakeColor.Green)}", "[mistyrose1]Normal[/]", $"{boardNormal}")
+                    .AddRow("[white]White[/]", $"{Theme.Head(SnakeColor.White)}{Theme.Body(SnakeColor.White)}{Theme.Body(SnakeColor.White)}", "[mistyrose1]Dim[/]", $"{boardDim}")
                     .AddEmptyRow()
                     .Expand()
                     .NoBorder();
@@ -248,9 +171,9 @@ Adjust speed to match your skill level.
             var boarderHeightPanel = GetBoarderHeightPanel();
             var boarderWidthPanel = GetBoardWidthPanel();
             var fruitNumberPanel = GetFruitNumberPanel();
-            var speedPanel = GetSpeedPanel(speedIndex);
-            var boarderPanel = GetBoardPanel(boardIndex);
-            var snakePanel = GetSnakeColorPanel(snakeColorIndex);
+            var speedPanel = GetSpeedPanel();
+            var boarderPanel = GetBoardPanel();
+            var snakePanel = GetSnakeColorPanel();
 
             layout[Row.Info.ToString()].Update(infoPanel);
             layout[Row.BoardHeight.ToString()].Update(boarderHeightPanel);
@@ -264,19 +187,19 @@ Adjust speed to match your skill level.
             return layout;
         }
 
-        private static Panel GetSnakeColorPanel(int selectedIndex)
+        private static Panel GetSnakeColorPanel()
         {
-            return GetPanel("Snake color", getColoredText(selectedIndex, snakeColor));
+            return GetPanel("Snake color", getColoredText((int)settings.SnakeColor, snakeColor));
         }
 
-        private static Panel GetBoardPanel(int selectedIndex)
+        private static Panel GetBoardPanel()
         {
-            return GetPanel("Board", getColoredText(selectedIndex, board));
+            return GetPanel("Board", getColoredText((int)settings.BoardColor, board));
         }
 
-        private static Panel GetSpeedPanel(int selectedIndex)
+        private static Panel GetSpeedPanel()
         {
-            return GetPanel("Speed", getColoredText(selectedIndex, speed));
+            return GetPanel("Speed", getColoredText((int)settings.Speed, speed));
         }
 
         private static string getColoredText(int selectedIndex, string[] array)
@@ -293,22 +216,22 @@ Adjust speed to match your skill level.
 
         private static Panel GetFruitNumberPanel()
         {
-            return GetPanel("Fruit number", $"\n- {FRUITS_NUMBER,2} +");
+            return GetPanel("Fruit number", $"\n- {settings.FruitsNumber,2} +");
         }
 
         private static Panel GetObstaclesPanel()
         {
-            return GetPanel("Obstacles", $"\n- {OBSTACLES_NUMBER,2} +");
+            return GetPanel("Obstacles", $"\n- {settings.ObstaclesNumber,2} +");
         }
 
         private static Panel GetBoardWidthPanel()
         {
-            return GetPanel("Board width", $"\n- {BOARD_WIDTH} +");
+            return GetPanel("Board width", $"\n- {settings.BoardWidth} +");
         }
 
         private static Panel GetBoarderHeightPanel()
         {
-            return GetPanel("Board height", $"\n- {BOARD_HEIGHT} +");
+            return GetPanel("Board height", $"\n- {settings.BoardHeight} +");
         }
 
         private static Panel GetPanel(string name = "", string text = "")
