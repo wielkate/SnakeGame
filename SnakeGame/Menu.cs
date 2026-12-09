@@ -115,6 +115,7 @@ namespace SnakeGame
 
         private static void LoadingTab()
         {
+            Console.CursorVisible = false; // Spectre shows the cursor again after its screens
             countdownSound.Play();
             var delay = 40;
             var barLength = 100;
