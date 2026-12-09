@@ -66,7 +66,8 @@ public class Game
             return End(TickResult.HitSelf);
         }
 
-        if (target != CellType.Fruit)
+        var eating = target == CellType.Fruit;
+        if (!eating)
         {
             cells[snake.Last!.Value.X, snake.Last.Value.Y] = CellType.Free;
             snake.RemoveLast();
@@ -74,14 +75,14 @@ public class Game
 
         Occupy(next);
 
-        if (target != CellType.Fruit)
+        if (!eating)
         {
             return TickResult.Moved;
         }
 
         Score++;
         PlaceFruit();
-        return HasFruit() ? TickResult.AteFruit : End(TickResult.Won);
+        return Find(CellType.Fruit).Any() ? TickResult.AteFruit : End(TickResult.Won);
     }
 
     /// <summary>Positions of every cell of the given type.</summary>
@@ -110,8 +111,6 @@ public class Game
         cells[position.X, position.Y] = CellType.Snake;
         snake.AddFirst(position);
     }
-
-    private bool HasFruit() => Find(CellType.Fruit).Any();
 
     private void PlaceFruit()
     {

@@ -67,7 +67,7 @@ namespace SnakeGame
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
                     pickSound.PlaySync();
-                    selectedIndex = SelectIndex(key);
+                    selectedIndex = Math.Clamp(selectedIndex + (key == ConsoleKey.UpArrow ? -1 : 1), 0, modes.Length - 1);
                 }
             }
             while (key != ConsoleKey.Enter);
@@ -143,20 +143,6 @@ namespace SnakeGame
             return new string(' ', Math.Max(0, (Console.WindowWidth - text.Length) / 2)) + text;
         }
 
-        private static int SelectIndex(ConsoleKey key)
-        {
-            switch (key)
-            {
-                case ConsoleKey.UpArrow when selectedIndex != 0:
-                    return --selectedIndex;
-                case ConsoleKey.DownArrow when selectedIndex != modes.Length - 1:
-                    return ++selectedIndex;
-                default:
-                    return selectedIndex;
-            }
-            ;
-        }
-
         private static void DisplayMenuOptions()
         {
             Console.SetCursorPosition(0, menuTopPosition);
@@ -164,7 +150,7 @@ namespace SnakeGame
             {
                 var color = (i == selectedIndex) ? GREEN : WHITE;
                 var option = $"<< {modes[i]} setup >>";
-                var padding = Center(option).Substring(0, Center(option).Length - option.Length);
+                var padding = Center(option)[..^option.Length];
                 Console.WriteLine(padding.PastelBg(BACKGROUND_GREEN) + option.Pastel(color).PastelBg(BACKGROUND_GREEN));
             }
         }

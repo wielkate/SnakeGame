@@ -19,10 +19,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Auth.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Content Include="snake.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Sounds\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

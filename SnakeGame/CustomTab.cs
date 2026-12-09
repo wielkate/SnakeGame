@@ -68,24 +68,18 @@ namespace SnakeGame
 
         private static Panel GetUpdatedPanel(Row layoutName)
         {
-            switch (layoutName)
+            var panel = layoutName switch
             {
-                case Row.BoardHeight:
-                    return GetBoarderHeightPanel().BorderColor(Color.Green4);
-                case Row.BoardWidth:
-                    return GetBoardWidthPanel().BorderColor(Color.Green4);
-                case Row.FruitNumber:
-                    return GetFruitNumberPanel().BorderColor(Color.Green4);
-                case Row.Obstacles:
-                    return GetObstaclesPanel().BorderColor(Color.Green4);
-                case Row.Speed:
-                    return GetSpeedPanel().BorderColor(Color.Green4);
-                case Row.Board:
-                    return GetBoardPanel().BorderColor(Color.Green4);
-                case Row.Snake:
-                    return GetSnakeColorPanel().BorderColor(Color.Green4);
+                Row.BoardHeight => GetBoarderHeightPanel(),
+                Row.BoardWidth => GetBoardWidthPanel(),
+                Row.FruitNumber => GetFruitNumberPanel(),
+                Row.Obstacles => GetObstaclesPanel(),
+                Row.Speed => GetSpeedPanel(),
+                Row.Board => GetBoardPanel(),
+                Row.Snake => GetSnakeColorPanel(),
+                _ => throw new ArgumentOutOfRangeException(nameof(layoutName)),
             };
-            return null;
+            return panel.BorderColor(Color.Green4);
         }
 
         private static int SelectRow(ConsoleKey key)
