@@ -1,9 +1,11 @@
 #:project ../SnakeGame.Core/SnakeGame.Core.csproj
+#:property PublishAot=false
 
 // Scores how well Gemini turns plain-language descriptions into settings.
 //   $env:GEMINI_API_KEY = "your-key"
 //   dotnet run --file evals/Eval.cs        # from the repository root; exit code 1 below 80% passing
 //   dotnet run --file evals/Eval.cs 0.9    # or pick your own threshold
+// PublishAot=false: file-based apps default to Native AOT, which turns off the reflection-based JSON the client uses.
 // --file matters: without it, dotnet run starts the project in the current folder if there is one.
 // It calls the real API, so it is not part of the unit tests or CI. Answers vary between runs.
 
