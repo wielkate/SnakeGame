@@ -2,8 +2,9 @@
 
 // Scores how well Gemini turns plain-language descriptions into settings.
 //   $env:GEMINI_API_KEY = "your-key"
-//   dotnet run evals/Eval.cs            # fails (exit code 1) below 80% of cases passing
-//   dotnet run evals/Eval.cs 0.9        # or pick your own threshold
+//   dotnet run --file evals/Eval.cs        # from the repository root; exit code 1 below 80% passing
+//   dotnet run --file evals/Eval.cs 0.9    # or pick your own threshold
+// --file matters: without it, dotnet run starts the project in the current folder if there is one.
 // It calls the real API, so it is not part of the unit tests or CI. Answers vary between runs.
 
 using System.Text;
@@ -52,32 +53,51 @@ Case[] cases =
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 var client = new GeminiClient(http, key, model);
 var passed = 0;
+var misses = new List<string>();
 
-foreach (var c in cases)
+// A Markdown table, printed row by row as the answers arrive, so it can be pasted into the README
+Console.WriteLine($"Model: {model}\n");
+Console.WriteLine("| # | Description | Result | Failed checks |");
+Console.WriteLine("|--:|-------------|:------:|---------------|");
+
+for (var i = 0; i < cases.Length; i++)
 {
+    var c = cases[i];
+    string result, details;
     try
     {
         var settings = await client.GetSettingsAsync(c.Prompt);
         var failed = c.Checks.Where(check => !check.Test(settings)).Select(check => check.Name).ToList();
+        result = failed.Count == 0 ? "PASS" : "FAIL";
+        details = string.Join("; ", failed);
         passed += failed.Count == 0 ? 1 : 0;
-
-        Console.WriteLine($"{(failed.Count == 0 ? "PASS" : "FAIL")}  \"{c.Prompt}\"");
         if (failed.Count > 0)
         {
-            Console.WriteLine($"      failed: {string.Join("; ", failed)}");
-            Console.WriteLine($"      got:    {settings}");
+            misses.Add($"{i + 1}. {settings}");
         }
     }
     catch (Exception e)
     {
-        Console.WriteLine($"ERROR \"{c.Prompt}\": {e.Message}");
+        result = "ERROR";
+        details = e.Message.ReplaceLineEndings(" ").Replace("|", "/");
     }
 
-    await Task.Delay(TimeSpan.FromSeconds(4)); // stays under the free tier's 15 requests a minute
+    Console.WriteLine($"| {i + 1} | {(c.Prompt.Length == 0 ? "(empty)" : c.Prompt)} | {result} | {details} |");
+
+    if (i < cases.Length - 1)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(4)); // stays under the free tier's 15 requests a minute
+    }
 }
 
 var rate = (double)passed / cases.Length;
-Console.WriteLine($"\n{passed}/{cases.Length} passed ({rate:P0}) on {model}, threshold {threshold:P0}");
+Console.WriteLine($"\n**{passed}/{cases.Length} passed ({rate:P0})** on {model}, threshold {threshold:P0}");
+if (misses.Count > 0)
+{
+    Console.WriteLine("\nWhat came back for the failures:");
+    misses.ForEach(Console.WriteLine);
+}
+
 return rate >= threshold ? 0 : 1;
 
 record Check(string Name, Func<GameSettings, bool> Test);

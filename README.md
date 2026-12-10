@@ -46,10 +46,10 @@ A language model is an unreliable dependency, so the game never trusts it:
 - **Validation anyway.** Whatever comes back is parsed leniently and clamped into range; anything unreadable gives the default settings.
 - **Retries.** Timeouts, dropped connections, `429` and `5xx` are retried up to three times with a growing delay. Errors a retry cannot fix (a bad key, a bad request) fail at once, and the player is told why.
 - **Tested without the network.** `GeminiClientTests` replaces the HTTP layer with a fake handler.
-- **Measured against the real model.** `evals/Eval.cs` sends 16 descriptions (choices, sizes, mixed requests, Polish, gibberish, a prompt-injection attempt) to Gemini and checks the settings that come back. It prints a pass rate and exits with code 1 below a threshold (80% by default). It needs a key and is not part of CI:
+- **Measured against the real model.** `evals/Eval.cs` sends 16 descriptions (choices, sizes, mixed requests, Polish, gibberish, a prompt-injection attempt) to Gemini and checks the settings that come back. It prints a Markdown table with the result of each case and the overall pass rate, and exits with code 1 below a threshold (80% by default). It needs a key and is not part of CI. Run it from the repository root; `--file` keeps `dotnet run` from starting the game instead:
 
   ```powershell
-  dotnet run evals/Eval.cs
+  dotnet run --file evals/Eval.cs
   ```
 
 ## UI Screens
