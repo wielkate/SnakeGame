@@ -57,10 +57,22 @@ var client = new GeminiClient(http, key, model);
 var passed = 0;
 var misses = new List<string>();
 
-// A Markdown table, printed row by row as the answers arrive, so it can be pasted into the README
+// A Markdown table, printed row by row as the answers arrive, so it can be pasted into the README.
+// The descriptions are known up front, which lets the columns line up from the first row.
+string Show(string prompt) => prompt.Length == 0 ? "(empty)" : prompt;
+string Middle(string text, int width) => text.PadLeft((width + text.Length) / 2).PadRight(width);
+
+var numberWidth = cases.Length.ToString().Length;
+var descriptionWidth = Math.Max("Description".Length, cases.Max(x => Show(x.Prompt).Length));
+const int ResultWidth = 6;  // "Result", "ERROR"
+const int ChecksWidth = 13; // "Failed checks"; longer text just runs past the edge
+
+void Row(string number, string description, string result, string details) =>
+    Console.WriteLine($"| {number.PadLeft(numberWidth)} | {description.PadRight(descriptionWidth)} | {Middle(result, ResultWidth)} | {details.PadRight(ChecksWidth)} |");
+
 Console.WriteLine($"Model: {model}\n");
-Console.WriteLine("| # | Description | Result | Failed checks |");
-Console.WriteLine("|--:|-------------|:------:|---------------|");
+Row("#", "Description", "Result", "Failed checks");
+Console.WriteLine($"|{new string('-', numberWidth + 1)}:|{new string('-', descriptionWidth + 2)}|:{new string('-', ResultWidth)}:|{new string('-', ChecksWidth + 2)}|");
 
 for (var i = 0; i < cases.Length; i++)
 {
@@ -84,7 +96,7 @@ for (var i = 0; i < cases.Length; i++)
         details = e.Message.ReplaceLineEndings(" ").Replace("|", "/");
     }
 
-    Console.WriteLine($"| {i + 1} | {(c.Prompt.Length == 0 ? "(empty)" : c.Prompt)} | {result} | {details} |");
+    Row((i + 1).ToString(), Show(c.Prompt), result, details);
 
     if (i < cases.Length - 1)
     {
