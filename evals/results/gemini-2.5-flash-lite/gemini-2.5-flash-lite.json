@@ -1,0 +1,437 @@
+{
+  "startedAt": "2026-12-13T17:20:35.0561108+00:00",
+  "runsPerCase": 5,
+  "models": [
+    {
+      "model": "gemini-2.5-flash-lite",
+      "observations": [
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "01-fast-green",
+          "run": 1,
+          "latencyMs": 838.6596,
+          "promptTokens": 72,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "01-fast-green",
+          "run": 2,
+          "latencyMs": 585.0342,
+          "promptTokens": 72,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "01-fast-green",
+          "run": 3,
+          "latencyMs": 502.2195,
+          "promptTokens": 72,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "01-fast-green",
+          "run": 4,
+          "latencyMs": 439.3965,
+          "promptTokens": 72,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "01-fast-green",
+          "run": 5,
+          "latencyMs": 447.9828,
+          "promptTokens": 72,
+          "outputTokens": 60,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "02-slow-violet-bright",
+          "run": 1,
+          "latencyMs": 447.379,
+          "promptTokens": 75,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "02-slow-violet-bright",
+          "run": 2,
+          "latencyMs": 494.1325,
+          "promptTokens": 75,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "02-slow-violet-bright",
+          "run": 3,
+          "latencyMs": 521.4672,
+          "promptTokens": 75,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "02-slow-violet-bright",
+          "run": 4,
+          "latencyMs": 646.6679,
+          "promptTokens": 75,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "02-slow-violet-bright",
+          "run": 5,
+          "latencyMs": 512.9576,
+          "promptTokens": 75,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "03-white-dim-medium",
+          "run": 1,
+          "latencyMs": 719.0083,
+          "promptTokens": 76,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "White",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "03-white-dim-medium",
+          "run": 2,
+          "latencyMs": 466.9467,
+          "promptTokens": 76,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "White",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "03-white-dim-medium",
+          "run": 3,
+          "latencyMs": 444.5971,
+          "promptTokens": 76,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "White",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "03-white-dim-medium",
+          "run": 4,
+          "latencyMs": 475.8105,
+          "promptTokens": 76,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "White",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "03-white-dim-medium",
+          "run": 5,
+          "latencyMs": 449.7735,
+          "promptTokens": 76,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "White",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "04-normal-board",
+          "run": 1,
+          "latencyMs": 459.0201,
+          "promptTokens": 71,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Normal",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "04-normal-board",
+          "run": 2,
+          "latencyMs": 491.1158,
+          "promptTokens": 71,
+          "outputTokens": 60,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Normal",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "04-normal-board",
+          "run": 3,
+          "latencyMs": 463.9223,
+          "promptTokens": 71,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Normal",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "04-normal-board",
+          "run": 4,
+          "latencyMs": 536.2294,
+          "promptTokens": 71,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Normal",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "gemini-2.5-flash-lite",
+          "caseId": "04-normal-board",
+          "run": 5,
+          "latencyMs": 454.6051,
+          "promptTokens": 71,
+          "outputTokens": 67,
+          "thoughtTokens": 0,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Normal",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        }
+      ],
+      "plannedRequests": 255,
+      "stoppedBecause": null,
+      "price": {
+        "inputPerMillion": 0.1,
+        "outputPerMillion": 0.4
+      }
+    }
+  ]
+}

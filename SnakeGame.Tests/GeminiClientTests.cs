@@ -135,4 +135,81 @@ public class GeminiClientTests
 
         Assert.Equal(new GameSettings(), await NewClient(handler).GetSettingsAsync("anything"));
     }
+
+    private static HttpResponseMessage AnswerWithUsage(string text, object usage) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(JsonSerializer.Serialize(new
+        {
+            candidates = new[] { new { content = new { parts = new[] { new { text } } } } },
+            usageMetadata = usage,
+        })),
+    };
+
+    [Fact]
+    public async Task Reports_the_tokens_used()
+    {
+        var handler = new FakeHandler(() => AnswerWithUsage(
+            """{ "speed": "Slow" }""",
+            new { promptTokenCount = 120, candidatesTokenCount = 30, thoughtsTokenCount = 7, totalTokenCount = 157 }));
+
+        var result = await NewClient(handler).GenerateAsync("slow");
+
+        Assert.Equal(Speed.Slow, result.Settings.Speed);
+        Assert.Equal(120, result.PromptTokens);
+        Assert.Equal(30, result.OutputTokens);
+        Assert.Equal(7, result.ThoughtTokens);
+    }
+
+    [Fact]
+    public async Task Counts_zero_tokens_when_the_answer_has_no_usage()
+    {
+        var handler = new FakeHandler(() => Answer("""{ "speed": "Slow" }"""));
+
+        var result = await NewClient(handler).GenerateAsync("slow");
+
+        Assert.Equal(0, result.PromptTokens);
+        Assert.Equal(0, result.OutputTokens);
+        Assert.Equal(0, result.ThoughtTokens);
+    }
+
+    [Fact]
+    public async Task Sends_a_single_request_when_retries_are_off()
+    {
+        var handler = new FakeHandler(() => Status(HttpStatusCode.TooManyRequests));
+        var client = new GeminiClient(new HttpClient(handler), "test-key", retryDelay: TimeSpan.Zero, attempts: 1);
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GenerateAsync("anything"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, error.StatusCode);
+        Assert.Single(handler.Bodies);
+    }
+
+    [Fact]
+    public async Task Does_not_retry_once_the_caller_cancels()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var handler = new FakeHandler(() =>
+        {
+            cancellation.Cancel();
+            throw new TaskCanceledException();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NewClient(handler).GenerateAsync("anything", cancellation.Token));
+
+        Assert.Single(handler.Bodies);
+    }
+
+    [Fact]
+    public async Task Keeps_what_Gemini_says_about_a_rejected_request()
+    {
+        var handler = new FakeHandler(() => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent("""{ "error": { "code": 400, "message": "API key not valid." } }"""),
+        });
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() => NewClient(handler).GenerateAsync("anything"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
+        Assert.Equal("HTTP 400: API key not valid.", error.Message);
+    }
 }
