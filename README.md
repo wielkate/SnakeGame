@@ -1,6 +1,7 @@
 # 🐍 SnakeGame
 
 ![CI](https://github.com/wielkate/SnakeGame/actions/workflows/ci.yml/badge.svg)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON output, alongside manual configuration.
 
