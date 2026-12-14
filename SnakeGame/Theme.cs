@@ -15,6 +15,13 @@ namespace SnakeGame
             _ => "░",
         };
 
+        internal static string WallColor(BoardStyle style) => style switch
+        {
+            BoardStyle.Bright => Colors.GREEN,
+            BoardStyle.Normal => Colors.RAIN_MID,
+            _ => Colors.PLATE_BORDER,
+        };
+
         internal static string Head(SnakeColor color) => color switch
         {
             SnakeColor.White => "💀",

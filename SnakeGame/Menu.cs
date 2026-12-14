@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Figgle;
 using Pastel;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
@@ -83,32 +82,8 @@ namespace SnakeGame
 
         private static void PlayTab(GameSettings settings)
         {
-            var offset = new string(' ', settings.BoardWidth * 2);
-            var title = $@"                                                                                                                                                                                                                                                                                      
-{offset}                      __    __    __    __
-{offset}                     /  \  /  \  /  \  /  \
-{offset}____________________/  __\/  __\/  __\/  __\________________________
-{offset}___________________/  /__/  /__/  /__/  /___________________________
-{offset}                   | / \   / \   / \   / \  \____
-{offset}                   |/   \_/   \_/   \_/   \    o \
-{offset}                                           \_____/--<";
-            var text = $@"
-{offset} Get ready to slither, eat, and grow! 
-{offset} Guide your snake across the board using arrows, gobbling up treats 
-{offset} to grow longer and score higher. 
-{offset} But watch out — running into walls, obstacles or your own tail 
-{offset} will end the game!
-
-{offset} Hope you enjoy playing the game as much as I enjoyed developing it!
-{offset} Happy snake guiding!
-";
-            Console.Clear();
-            Console.WriteLine(title.Pastel(GREEN));
-            Console.WriteLine(text.Pastel(BROWN));
-            var scoreRow = Console.CursorTop;
-            Console.WriteLine($"{offset} {"Your score is 0".Pastel(BLUE)}");
-
-            new ConsoleGame(settings, scoreRow).Play();
+            ClearConsole(BACKGROUND_GREEN);
+            new ConsoleGame(settings).Play();
         }
 
         private static void LoadingTab()
@@ -143,9 +118,8 @@ namespace SnakeGame
 
         private static void DisplayPlate()
         {
-            var lines = FiggleFonts.CyberSmall.Render("Snake").Split('\n').Select(line => line.TrimEnd()).Where(line => line.Length > 0).ToArray();
-            var artLeft = lines.Min(line => line.Length - line.TrimStart().Length);
-            var artWidth = lines.Max(line => line.Length) - artLeft;
+            var lines = AsciiArt.Render("Snake");
+            var artWidth = lines.Max(line => line.Length);
             var menuWidth = modes.Max(mode => MenuText(mode, false).Length) + 1;
 
             // border, padding, title, gap, menu, padding, border
@@ -168,7 +142,7 @@ namespace SnakeGame
             for (var i = 0; i < lines.Length; i++)
             {
                 Console.SetCursorPosition(left + 1, top + 2 + i);
-                Console.Write(PadCenter(lines[i].Substring(artLeft), innerWidth).Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
+                Console.Write(PadCenter(lines[i], innerWidth).Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
             }
         }
 
