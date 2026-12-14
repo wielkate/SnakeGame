@@ -19,6 +19,8 @@ namespace SnakeGame
         private const int OverHeight = 11;
         private const int CursorFrameMilliseconds = 50;
         private const int CursorBlinkFrames = 10;
+        private const int CrashMilliseconds = 1500;
+        private const string CrashHead = "🔴";
 
         private readonly GameSettings settings;
         private readonly Random random = new Random();
@@ -55,6 +57,7 @@ namespace SnakeGame
 
                 if (result == TickResult.HitWall || result == TickResult.HitSelf || result == TickResult.HitObstacle)
                 {
+                    DrawCrash();
                     return ShowGameOver(result);
                 }
 
@@ -227,6 +230,43 @@ namespace SnakeGame
             Console.Write(FreeDot.Pastel(BOARD_DOT).PastelBg(BOARD_BG) + " ".PastelBg(BOARD_BG));
         }
 
+        /// <summary>Turns the head and what it ran into red, and holds it before the plate covers the board.</summary>
+        private void DrawCrash()
+        {
+            gameOverSound.Play();
+            Draw(game.Head, CrashHead);
+
+            var (x, y) = (game.Head.X, game.Head.Y);
+            switch (game.Direction)
+            {
+                case Direction.Up: y--; break;
+                case Direction.Down: y++; break;
+                case Direction.Left: x--; break;
+                default: x++; break;
+            }
+
+            if (x < 0 || x >= game.Width)
+            {
+                // The side walls are one column wide
+                Console.SetCursorPosition(x < 0 ? 0 : (settings.BoardWidth * 2) - 1, y + 1);
+                Console.Write(" ".PastelBg(RED));
+            }
+            else if (y < 0 || y >= game.Height)
+            {
+                Console.SetCursorPosition((x * 2) + 1, y + 1);
+                Console.Write("  ".PastelBg(RED));
+            }
+            else
+            {
+                var target = new Position(x, y);
+                var symbol = game[target] == CellType.Obstacle ? Theme.OBSTACLE : Theme.Body(settings.SnakeColor);
+                Console.SetCursorPosition((x * 2) + 1, y + 1);
+                Console.Write(symbol.PastelBg(RED));
+            }
+
+            Thread.Sleep(CrashMilliseconds);
+        }
+
         private bool ShowGameOver(TickResult result)
         {
             var won = result == TickResult.Won;
@@ -239,7 +279,10 @@ namespace SnakeGame
             };
 
             pickSound.Stop();
-            gameOverSound.Play();
+            if (won)
+            {
+                gameOverSound.Play(); // a crash has started it already
+            }
             var left = Math.Max(0, ((settings.BoardWidth * 2) - OverWidth) / 2);
             var top = Math.Max(0, (settings.BoardHeight - OverHeight) / 2);
             DrawGameOverPlate(left, top, won ? "YOU WIN" : "GAME OVER", message, won ? GREEN : RED);
