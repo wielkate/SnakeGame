@@ -3,6 +3,7 @@
     internal static class Colors
     {
         internal const string BACKGROUND_GREEN = "001200";
+        internal const string BAR_EMPTY = "122418";
         internal const string BLACK = "000000";
         internal const string BLUE = "63A4E5";
         internal const string BROWN = "A69790";
@@ -16,6 +17,9 @@
         internal const string RAIN_MID = "3d6a46";
         internal const string RAIN_TAIL = "1f3524";
         internal const string RED = "e50000";
+        internal const string SHIMMER_BRIGHT = "e3ffe8";
+        internal const string SHIMMER_SOFT = "8fd19a";
+        internal const string TITLE_DIM = "17301c";
         internal const string WHITE = "ffffff";
         internal const string YELLOW = "e5c029";
     }
