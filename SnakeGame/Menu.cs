@@ -16,6 +16,7 @@ namespace SnakeGame
     internal class Menu
     {
         private const int RainFrameMilliseconds = 50;
+        private const int CursorBlinkFrames = 10;
         private const int PlatePadding = 6;
 
         private static readonly SetupMode[] modes = { SetupMode.AI, SetupMode.Manual };
@@ -50,15 +51,23 @@ namespace SnakeGame
             var rain = new Rain(Console.WindowWidth, Console.WindowHeight, plate);
             rain.Prime();
 
+            var cursorOn = true;
+            var frame = 0;
             ConsoleKey key;
             do
             {
-                DisplayMenuOptions();
+                DisplayMenuOptions(cursorOn);
                 while (!Console.KeyAvailable)
                 {
-                    rain.Step(); // Glyphs keep falling till you press a key
+                    rain.Step(); // Glyphs keep falling and the cursor keeps blinking till you press a key
                     Thread.Sleep(RainFrameMilliseconds);
+                    if (++frame % CursorBlinkFrames == 0)
+                    {
+                        cursorOn = !cursorOn;
+                        DisplayMenuOptions(cursorOn);
+                    }
                 }
+                cursorOn = true;
                 key = Console.ReadKey(true).Key;
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
@@ -140,15 +149,23 @@ namespace SnakeGame
             return new string(' ', Math.Max(0, (Console.WindowWidth - text.Length) / 2)) + text;
         }
 
-        private static void DisplayMenuOptions()
+        private static string MenuText(SetupMode mode, bool selected)
+        {
+            return (selected ? "> " : "  ") + $"{mode} setup";
+        }
+
+        private static void DisplayMenuOptions(bool cursorOn)
         {
             var innerWidth = plate.Width - 2;
+            var blockWidth = modes.Max(mode => MenuText(mode, false).Length) + 1; // room for the cursor
+            var blockLeft = Math.Max(0, (innerWidth - blockWidth) / 2);
             for (int i = 0; i < modes.Length; i++)
             {
-                var color = (i == selectedIndex) ? GREEN : WHITE;
-                var option = $"<< {modes[i]} setup >>";
+                var selected = i == selectedIndex;
+                var cursor = selected && cursorOn ? "█" : " ";
+                var line = new string(' ', blockLeft) + MenuText(modes[i], selected) + cursor;
                 Console.SetCursorPosition(plate.Left + 1, menuTopPosition + i);
-                Console.Write(PadCenter(option, innerWidth).Pastel(color).PastelBg(BACKGROUND_GREEN));
+                Console.Write(line.PadRight(innerWidth).Pastel(selected ? GREEN : WHITE).PastelBg(BACKGROUND_GREEN));
             }
         }
 
@@ -157,7 +174,7 @@ namespace SnakeGame
             var lines = FiggleFonts.CyberSmall.Render("Snake").Split('\n').Select(line => line.TrimEnd()).Where(line => line.Length > 0).ToArray();
             var artLeft = lines.Min(line => line.Length - line.TrimStart().Length);
             var artWidth = lines.Max(line => line.Length) - artLeft;
-            var menuWidth = modes.Max(mode => $"<< {mode} setup >>".Length);
+            var menuWidth = modes.Max(mode => MenuText(mode, false).Length) + 1;
 
             // border, padding, title, gap, menu, padding, border
             var width = Math.Min(Console.WindowWidth - 2, Math.Max(artWidth, menuWidth) + 2 * PlatePadding);

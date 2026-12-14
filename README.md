@@ -96,7 +96,6 @@ Gemini 3.5 is the better fit for an interactive game (latency), and 3.1 the chea
 
 1. [ASCII Characters](https://paulbourke.net/dataformats/asciiart/)
 2. [Jennifer E. Swofford](https://ascii.co.uk/art/snake)
-3. [Snake image](https://www.pngegg.com/en/png-ogczk)
-4. [Sounds](https://mixkit.co/free-sound-effects/)
-5. [Emoji](https://getemoji.com/)
-6. [Square symbols](https://www.i2symbol.com/symbols/square)
+3. [Sounds](https://mixkit.co/free-sound-effects/)
+4. [Emoji](https://getemoji.com/)
+5. [Square symbols](https://www.i2symbol.com/symbols/square)
