@@ -9,13 +9,17 @@ namespace SnakeGame
         /// <summary>Renders the text as lines without blank lines, trailing spaces or a shared left indent.</summary>
         internal static string[] Render(string text)
         {
-            var lines = FiggleFonts.CyberSmall.Render(text)
+            var lines = FiggleFonts.Colossal.Render(text)
                 .Split('\n')
                 .Select(line => line.TrimEnd())
                 .Where(line => line.Length > 0)
                 .ToArray();
             var indent = lines.Min(line => line.Length - line.TrimStart().Length);
-            return lines.Select(line => line.Substring(indent)).ToArray();
+            var width = lines.Max(line => line.Length);
+            return lines.Select(line => line.Substring(indent).PadRight(width - indent))
+            .Prepend("")
+            .Append("")
+            .ToArray();
         }
     }
 }

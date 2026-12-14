@@ -141,14 +141,8 @@ namespace SnakeGame
 
         private void DrawPanel()
         {
-            var row = 0;
-            foreach (var line in AsciiArt.Render("Snake"))
-            {
-                WritePanelLine(row++, line, WHITE);
-            }
-
-            row++;
-            WritePanelLine(row++, "SCORE", MUTED);
+            var row = 1;
+            WritePanelLine(row++, "Snake Score", MUTED);
             scoreTop = row;
             row += DrawScore(false);
 
@@ -161,7 +155,7 @@ namespace SnakeGame
             }
 
             row++;
-            WritePanelLine(row++, "arrows steer", MUTED);
+            WritePanelLine(row++, "Arrows Steer", MUTED);
             panelBottom = row;
         }
 
@@ -254,7 +248,7 @@ namespace SnakeGame
                 Console.ReadKey(true); // Keys pressed while crashing must not pick an option
             }
 
-            string[] options = { "Play again", "Quit" };
+            string[] options = { "Play again ", "Quit " };
             var selected = 0;
             var cursorOn = true;
             var frame = 0;
@@ -301,9 +295,8 @@ namespace SnakeGame
             }
             WriteAt(left, top + OverHeight - 1, "└" + horizontal + "┘", PLATE_BORDER);
 
-            WriteAt(left + 1, top + 2, CenterIn(title, inner), WHITE);
+            WriteAt(left + 1, top + 2, CenterIn(title, inner), messageColor);
             WriteAt(left + 1, top + 4, CenterIn(message, inner), messageColor);
-            WriteAt(left + 1, top + 5, CenterIn($"Score {game.Score}", inner), BROWN);
         }
 
         private void DrawGameOverMenu(int left, int top, string[] options, int selected, bool cursorOn)

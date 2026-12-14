@@ -9,7 +9,7 @@ using static SnakeGame.Colors;
 
 namespace SnakeGame
 {
-    /// <summary>A shimmering LOADING title above a gradient progress bar with a stage line, and a fact below.</summary>
+    /// <summary>A shimmering LOADING title above a gradient progress bar with a stage line, a fact and a phone below.</summary>
     internal static class LoadingScreen
     {
         private const string Word = "LOADING";
@@ -24,6 +24,20 @@ namespace SnakeGame
             "Spawning fruit",
             "Laying obstacles",
             "Tuning speed"
+        };
+
+        private static readonly string[] Phone =
+        {
+            ".-----------.",
+            "|  .-----.  |",
+            "|  |NOKIA|  |",
+            "|  |     |  |",
+            "|  `-----'  |",
+            "| [1][2][3] |",
+            "| [4][5][6] |",
+            "| [7][8][9] |",
+            "| [*][0][#] |",
+            "`-----------'"
         };
 
         private static readonly int TitleColumns = Word.Length * (GlyphWidth + 1) - 1;
@@ -50,7 +64,7 @@ namespace SnakeGame
             var titleWidth = TitleColumns * pixelWidth;
             var showTitle = titleWidth <= width;
             var barLength = Math.Max(1, Math.Min(titleWidth, width - 12));
-            var top = Math.Max(0, (Console.WindowHeight / 2) - 8);
+            var top = Math.Max(0, (Console.WindowHeight - 25) / 2);
             var barRow = top + GlyphHeight + 2;
             var titleLeft = Math.Max(0, (width - titleWidth) / 2);
             var barLeft = Math.Max(0, (width - (barLength + 5)) / 2); // 5 is " 100%"
@@ -58,14 +72,15 @@ namespace SnakeGame
             var stageWidth = Stages.Max(stage => stage.Length);
             var factWidth = Math.Max(20, Math.Min(width - 4, barLength + 10));
             var factRow = barRow + 3;
-            foreach (var line in Wrap($"Did you know? {fact}", factWidth))
+            foreach (var line in new[] { "Did you know?" }.Concat(Wrap(fact, factWidth)))
             {
-                if (factRow < Console.WindowHeight - 1)
-                {
-                    Console.SetCursorPosition(Math.Max(0, (width - line.Length) / 2), factRow);
-                    Console.Write(line.Pastel(BROWN).PastelBg(BACKGROUND_GREEN));
-                }
-                factRow++;
+                WriteCentered(line, factRow++, GREEN, width);
+            }
+
+            factRow++; // empty line above the phone
+            foreach (var line in Phone)
+            {
+                WriteCentered(line, factRow++, BROWN, width);
             }
 
             for (var percent = 0; percent <= 100; percent++)
@@ -85,6 +100,16 @@ namespace SnakeGame
                 Console.Write(Stages[Math.Min(Stages.Length - 1, percent / 25)].PadRight(stageWidth).Pastel(BROWN).PastelBg(BACKGROUND_GREEN));
                 Thread.Sleep(FrameMilliseconds);
             }
+        }
+
+        private static void WriteCentered(string text, int row, string color, int width)
+        {
+            if (row >= Console.WindowHeight - 1)
+            {
+                return;
+            }
+            Console.SetCursorPosition(Math.Max(0, (width - text.Length) / 2), row);
+            Console.Write(text.Pastel(color).PastelBg(BACKGROUND_GREEN));
         }
 
         private static string TitleRow(int row, int percent, double seconds, int pixelWidth)
@@ -141,12 +166,12 @@ namespace SnakeGame
             {
                 if (i >= filled)
                 {
-                    result.Append(" ".PastelBg(BAR_EMPTY));
+                    result.Append("▊".Pastel(BAR_EMPTY));
                     continue;
                 }
                 var position = barLength > 1 ? i / (double)(barLength - 1) : 0;
                 var color = i == filled - 1 && leadBright ? BarLead : Mix(BarStart, BarEnd, position);
-                result.Append(" ".PastelBg(color));
+                result.Append("▊".Pastel(color));
             }
             result.Append($" {percent,3}%".Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
             return result.ToString();

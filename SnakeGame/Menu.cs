@@ -14,7 +14,7 @@ namespace SnakeGame
 {
     internal class Menu
     {
-        private const int RainFrameMilliseconds = 50;
+        private const int RainFrameMilliseconds = 25;
         private const int CursorBlinkFrames = 10;
         private const int PlatePadding = 6;
 
@@ -103,7 +103,7 @@ namespace SnakeGame
 
         private static string MenuText(SetupMode mode, bool selected)
         {
-            return (selected ? "> " : "  ") + $"{mode} setup";
+            return (selected ? "> " : "  ") + $"{mode} setup ";
         }
 
         private static void DisplayMenuOptions(bool cursorOn)
@@ -123,7 +123,7 @@ namespace SnakeGame
 
         private static void DisplayPlate()
         {
-            var lines = AsciiArt.Render("Snake");
+            var lines = AsciiArt.Render("S N A K E");
             var artWidth = lines.Max(line => line.Length);
             var menuWidth = modes.Max(mode => MenuText(mode, false).Length) + 1;
 
