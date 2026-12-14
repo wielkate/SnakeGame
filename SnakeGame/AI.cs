@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using SnakeGame.Core;
 
@@ -9,8 +11,8 @@ namespace SnakeGame
     {
         private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
-        /// <summary>Returns the settings Gemini picked, or throws if it can't be reached.</summary>
-        internal static Task<GameSettings> Configure(string description)
+        /// <summary>Returns Gemini's answer to the chat so far, or throws if it can't be reached.</summary>
+        internal static Task<ChatReply> Chat(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken)
         {
             var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
             if (string.IsNullOrWhiteSpace(key))
@@ -19,7 +21,7 @@ namespace SnakeGame
             }
 
             var model = Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? GeminiClient.DefaultModel;
-            return new GeminiClient(client, key, model).GetSettingsAsync(description);
+            return new GeminiClient(client, key, model).ChatAsync(history, cancellationToken);
         }
     }
 }

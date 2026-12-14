@@ -15,6 +15,13 @@ namespace SnakeGame
             _ => "░",
         };
 
+        internal static string WallColor(BoardStyle style) => style switch
+        {
+            BoardStyle.Bright => Colors.GREEN,
+            BoardStyle.Normal => Colors.RAIN_MID,
+            _ => Colors.PLATE_BORDER,
+        };
+
         internal static string Head(SnakeColor color) => color switch
         {
             SnakeColor.White => "💀",
@@ -27,6 +34,21 @@ namespace SnakeGame
             SnakeColor.White => "⚪",
             SnakeColor.Violet => "🟣",
             _ => "🟢",
+        };
+
+        // Flat colors for the manual setup preview, where emoji do not fit
+        internal static string PixelHead(SnakeColor color) => color switch
+        {
+            SnakeColor.White => Colors.GREY,
+            SnakeColor.Violet => Colors.LILAC,
+            _ => Colors.RAIN_HEAD,
+        };
+
+        internal static string PixelBody(SnakeColor color) => color switch
+        {
+            SnakeColor.White => Colors.WHITE,
+            SnakeColor.Violet => Colors.VIOLET,
+            _ => Colors.GREEN,
         };
 
         internal static int Delay(Speed speed) => speed switch

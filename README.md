@@ -28,14 +28,14 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 ## Features
 
 - Keyboard-only console gameplay
-- Natural-language AI or manual setup (fruits, obstacles, board theme, snake color, speed)
+- AI setup as a chat that asks about what is still open, or manual setup (fruits, obstacles, board theme, snake color, speed)
 - Sound effects, random food and obstacles spawning, and score tracking
 
 ## Tech stack
 
 - **Language:** C# (.NET 10)
 - **AI:** Gemini API, structured output (default model `gemini-2.5-flash-lite`)
-- **Libraries:** Figgle (ASCII art banners), Pastel (colored console text), Spectre.Console (rich console interfaces)
+- **Libraries:** Figgle (ASCII art banners), Pastel (colored console text)
 - **Tests:** xUnit
 - **IDE:** Visual Studio
 
@@ -44,7 +44,7 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 - `SnakeGame.Core`: game rules, settings validation and the Gemini client (the only network access), with no console
 - `SnakeGame`: the Windows console app
 - `SnakeGame.Tests`: xUnit tests for the core and the eval tooling
-- `evals`: scores the AI setup against the real Gemini API
+- `evals`: scores one-shot settings extraction against the real Gemini API (not the multi-turn chat)
 
 ## Installation
 
@@ -96,7 +96,6 @@ Gemini 3.5 is the better fit for an interactive game (latency), and 3.1 the chea
 
 1. [ASCII Characters](https://paulbourke.net/dataformats/asciiart/)
 2. [Jennifer E. Swofford](https://ascii.co.uk/art/snake)
-3. [Snake image](https://www.pngegg.com/en/png-ogczk)
-4. [Sounds](https://mixkit.co/free-sound-effects/)
-5. [Emoji](https://getemoji.com/)
-6. [Square symbols](https://www.i2symbol.com/symbols/square)
+3. [Sounds](https://mixkit.co/free-sound-effects/)
+4. [Emoji](https://getemoji.com/)
+5. [Square symbols](https://www.i2symbol.com/symbols/square)
