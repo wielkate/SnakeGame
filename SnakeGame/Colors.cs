@@ -10,7 +10,13 @@
         internal const string DARK_GREY = "4c4c4c";
         internal const string GREEN = "5a9063";
         internal const string GREY = "999999";
+        internal const string ORANGE = "e08a2c";
+        internal const string PLATE_BORDER = "2d4a33";
+        internal const string RAIN_HEAD = "a6efb2";
+        internal const string RAIN_MID = "3d6a46";
+        internal const string RAIN_TAIL = "1f3524";
         internal const string RED = "e50000";
         internal const string WHITE = "ffffff";
+        internal const string YELLOW = "e5c029";
     }
 }

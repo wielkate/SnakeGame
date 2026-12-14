@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Drawing;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -16,9 +15,10 @@ namespace SnakeGame
 {
     internal class Menu
     {
+        private const int RainFrameMilliseconds = 50;
+        private const int PlatePadding = 6;
+
         private static readonly SetupMode[] modes = { SetupMode.AI, SetupMode.Manual };
-        private static readonly string asciiChars = " @B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
-        private static readonly Bitmap image = new Bitmap(Path.Combine(AppContext.BaseDirectory, "snake.png"));
 
         private static readonly string[] facts =
         {
@@ -32,6 +32,7 @@ namespace SnakeGame
 
         private static int selectedIndex = 0;
         private static int menuTopPosition;
+        private static Rectangle plate;
 
         internal static async Task Display()
         {
@@ -44,25 +45,20 @@ namespace SnakeGame
         private static async Task MainTab()
         {
             ClearConsole(BACKGROUND_GREEN);
-            DisplayImage();
+            DisplayPlate();
 
-            var hintPosition = 0;
-            do
-            {
-                while (!Console.KeyAvailable)
-                {
-                    hintPosition = DisplayWelcomeText(); // Blinking till you press the key
-                }
-            }
-            while (Console.ReadKey(true).Key != ConsoleKey.Enter);
-            menuTopPosition = hintPosition > 0 ? hintPosition : menuTopPosition + 3;
-            ClearConsoleAtLine(menuTopPosition);
-            introSound.Stop();
+            var rain = new Rain(Console.WindowWidth, Console.WindowHeight, plate);
+            rain.Prime();
 
             ConsoleKey key;
             do
             {
                 DisplayMenuOptions();
+                while (!Console.KeyAvailable)
+                {
+                    rain.Step(); // Glyphs keep falling till you press a key
+                    Thread.Sleep(RainFrameMilliseconds);
+                }
                 key = Console.ReadKey(true).Key;
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
@@ -71,6 +67,7 @@ namespace SnakeGame
                 }
             }
             while (key != ConsoleKey.Enter);
+            introSound.Stop();
 
             await StartGame(modes[selectedIndex]);
         }
@@ -145,64 +142,57 @@ namespace SnakeGame
 
         private static void DisplayMenuOptions()
         {
-            Console.SetCursorPosition(0, menuTopPosition);
+            var innerWidth = plate.Width - 2;
             for (int i = 0; i < modes.Length; i++)
             {
                 var color = (i == selectedIndex) ? GREEN : WHITE;
                 var option = $"<< {modes[i]} setup >>";
-                var padding = Center(option)[..^option.Length];
-                Console.WriteLine(padding.PastelBg(BACKGROUND_GREEN) + option.Pastel(color).PastelBg(BACKGROUND_GREEN));
+                Console.SetCursorPosition(plate.Left + 1, menuTopPosition + i);
+                Console.Write(PadCenter(option, innerWidth).Pastel(color).PastelBg(BACKGROUND_GREEN));
             }
         }
 
-        private static int DisplayWelcomeText()
+        private static void DisplayPlate()
         {
-            var lines = FiggleFonts.CyberSmall.Render("Welcome").Split('\n').Select(line => line.TrimEnd()).ToArray();
-            var artLines = lines.Where(line => line.Length > 0).ToArray();
-            var artLeft = artLines.Min(line => line.Length - line.TrimStart().Length);
-            var artWidth = artLines.Max(line => line.Length) - artLeft;
-            var artPadding = new string(' ', Math.Max(0, (Console.WindowWidth - artWidth) / 2));
-            var title = string.Join(Environment.NewLine,
-                lines.Select(line => line.Length > 0 ? artPadding + line.Substring(artLeft) : line));
-            var text = Center("[Press ENTER to start.]");
-            var delay = 100;
-            string[] greyShadows = { BLACK, DARK_GREY, GREY, WHITE };
-            var hintRow = 0;
+            var lines = FiggleFonts.CyberSmall.Render("Snake").Split('\n').Select(line => line.TrimEnd()).Where(line => line.Length > 0).ToArray();
+            var artLeft = lines.Min(line => line.Length - line.TrimStart().Length);
+            var artWidth = lines.Max(line => line.Length) - artLeft;
+            var menuWidth = modes.Max(mode => $"<< {mode} setup >>".Length);
 
-            foreach (var color in greyShadows)
+            // border, padding, title, gap, menu, padding, border
+            var width = Math.Min(Console.WindowWidth - 2, Math.Max(artWidth, menuWidth) + 2 * PlatePadding);
+            var height = lines.Length + modes.Length + 5;
+            var left = Math.Max(0, (Console.WindowWidth - width) / 2);
+            var top = Math.Max(0, (Console.WindowHeight - height) / 2);
+            plate = new Rectangle(left, top, width, height);
+            menuTopPosition = top + lines.Length + 3;
+
+            var innerWidth = width - 2;
+            var horizontal = new string('─', innerWidth);
+            WritePlateRow(top, "┌" + horizontal + "┐", PLATE_BORDER);
+            for (var row = 1; row < height - 1; row++)
             {
-                Console.SetCursorPosition(0, menuTopPosition);
-                Console.WriteLine(title.Pastel(color).PastelBg(BACKGROUND_GREEN));
-                hintRow = Console.CursorTop;
-                Console.WriteLine(text.Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
-                Thread.Sleep(delay);
+                WritePlateRow(top + row, "│" + new string(' ', innerWidth) + "│", PLATE_BORDER);
             }
-            return hintRow;
+            WritePlateRow(top + height - 1, "└" + horizontal + "┘", PLATE_BORDER);
+
+            for (var i = 0; i < lines.Length; i++)
+            {
+                Console.SetCursorPosition(left + 1, top + 2 + i);
+                Console.Write(PadCenter(lines[i].Substring(artLeft), innerWidth).Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
+            }
         }
 
-        private static void DisplayImage()
+        private static void WritePlateRow(int row, string text, string color)
         {
-            var ratio = 2 * image.Width / image.Height; // char size is 16 px wide x 8 px hight
-            var height = Console.WindowHeight - 8; // 8 is menu size
-            var width = height * ratio;
+            Console.SetCursorPosition(plate.Left, row);
+            Console.Write(text.Pastel(color).PastelBg(BACKGROUND_GREEN));
+        }
 
-            using (var resizedImage = new Bitmap(image, new Size(width, height)))
-            {
-                for (var i = 0; i < height; i++)
-                {
-                    for (var j = 0; j < width; j++)
-                    {
-                        var pixelColor = resizedImage.GetPixel(j, i);
-                        var greyValue = (int)((pixelColor.G + pixelColor.B + pixelColor.R) / 3.0);
-                        var asciiIndex = greyValue * (asciiChars.Length - 1) / 255;
-                        var asciiValue = char.ToString(asciiChars[asciiIndex]);
-                        var coloredValue = asciiValue.Pastel(Color.FromArgb(pixelColor.R, pixelColor.G, pixelColor.B)).PastelBg(BACKGROUND_GREEN);
-                        Console.Write(coloredValue);
-                    }
-                    Console.WriteLine();
-                }
-                menuTopPosition = ++height;
-            }
+        private static string PadCenter(string text, int width)
+        {
+            var left = Math.Max(0, (width - text.Length) / 2);
+            return (new string(' ', left) + text).PadRight(width);
         }
 
         private static void LoadSounds()
@@ -223,12 +213,6 @@ namespace SnakeGame
                 Console.WriteLine(emptyLine);
             }
             Console.SetCursorPosition(0, 0);
-        }
-
-        private static void ClearConsoleAtLine(int line)
-        {
-            Console.SetCursorPosition(0, line);
-            Console.WriteLine(new string(' ', Console.WindowWidth).PastelBg(BACKGROUND_GREEN));
         }
 
         private static void SetupConsole()
