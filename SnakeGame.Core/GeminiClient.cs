@@ -44,6 +44,32 @@ public sealed class GeminiClient
         },
     };
 
+    private static readonly string ChatInstructions =
+        "You are Snake, a friendly guide who sets up a Snake game by chatting with the player. " +
+        "There are six topics: speed, snake color, board style, number of fruits, board size (height and width) and number of obstacles. " +
+        "Put a setting in your answer only when the player has stated or changed it, or asked you to choose it. " +
+        "Never fill in a setting the player has not talked about. A square board has equal height and width. " +
+        "In reply, confirm briefly and ask about at most two topics that are still open. " +
+        "When all six are settled, say the game is ready. " +
+        "Reply in plain text of at most two short sentences. Stick to setting up the game.";
+
+    private static readonly object ChatSchema = new
+    {
+        type = "OBJECT",
+        properties = new
+        {
+            reply = new { type = "STRING" },
+            snakeColor = Choice<SnakeColor>(),
+            boardColor = Choice<BoardStyle>(),
+            boardHeight = Number(GameSettings.HeightRange),
+            boardWidth = Number(GameSettings.WidthRange),
+            fruitsNumber = Number(GameSettings.FruitsRange),
+            obstaclesNumber = Number(GameSettings.ObstaclesRange),
+            speed = Choice<Speed>(),
+        },
+        required = new[] { "reply" },
+    };
+
     private readonly HttpClient http;
     private readonly string apiKey;
     private readonly string model;
@@ -71,17 +97,28 @@ public sealed class GeminiClient
 
     /// <summary>Same as <see cref="GetSettingsAsync"/>, and also reports the tokens used.</summary>
     public async Task<GeminiResult> GenerateAsync(string description, CancellationToken cancellationToken = default) =>
-        ReadResult(await PostAsync(description, cancellationToken));
+        ReadResult(await PostAsync(Payload(Instructions, new[] { Content("user", description) }, Schema), cancellationToken));
+
+    /// <summary>
+    /// Answers the last message of a setup chat. <paramref name="history"/> holds the whole chat so far and ends with the player.
+    /// Throws like <see cref="GetSettingsAsync"/>, and also when the answer has no reply to show.
+    /// </summary>
+    public async Task<ChatReply> ChatAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default)
+    {
+        var contents = history.Select(turn => Content(turn.FromPlayer ? "user" : "model", turn.Text)).ToArray();
+        var body = await PostAsync(Payload(ChatInstructions, contents, ChatSchema), cancellationToken);
+        return ChatReply.Parse(ReadText(body));
+    }
 
     // Retries timeouts, dropped connections, 429 and 5xx. Other errors (bad key, bad request) fail at once.
-    private async Task<string> PostAsync(string description, CancellationToken cancellationToken)
+    private async Task<string> PostAsync(object payload, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             var last = attempt == attempts;
             try
             {
-                using var request = CreateRequest(description);
+                using var request = CreateRequest(payload);
                 using var response = await http.SendAsync(request, cancellationToken);
                 if (last || !IsTransient(response.StatusCode))
                 {
@@ -120,16 +157,21 @@ public sealed class GeminiClient
         return detail.Length == 0 ? $"HTTP {(int)status}" : $"HTTP {(int)status}: {detail}";
     }
 
-    private HttpRequestMessage CreateRequest(string description)
+    private static object Content(string role, string text) => new { role, parts = new[] { new { text } } };
+
+    // The instructions travel apart from what the player typed
+    private static object Payload(string instructions, object[] contents, object schema) => new
+    {
+        systemInstruction = new { parts = new[] { new { text = instructions } } },
+        contents,
+        generationConfig = new { responseMimeType = "application/json", responseSchema = schema },
+    };
+
+    private HttpRequestMessage CreateRequest(object payload)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/{model}:generateContent")
         {
-            Content = JsonContent.Create(new
-            {
-                systemInstruction = new { parts = new[] { new { text = Instructions } } },
-                contents = new[] { new { parts = new[] { new { text = description } } } },
-                generationConfig = new { responseMimeType = "application/json", responseSchema = Schema },
-            }),
+            Content = JsonContent.Create(payload),
         };
         request.Headers.Add("x-goog-api-key", apiKey);
         return request;
@@ -138,34 +180,40 @@ public sealed class GeminiClient
     private static bool IsTransient(HttpStatusCode status) =>
         status == HttpStatusCode.TooManyRequests || (int)status >= 500;
 
-    // A blocked or empty answer has no candidates, so report it instead of silently using defaults.
-    // Usage is optional: a response without it still counts as an answer.
-    private static GeminiResult ReadResult(string json)
+    // A blocked or empty answer has no candidates, so report it instead of silently using defaults
+    private static string ReadText(string json)
     {
         try
         {
             using var body = JsonDocument.Parse(json);
-            var root = body.RootElement;
-            var text = root
+            return body.RootElement
                 .GetProperty("candidates")[0]
                 .GetProperty("content")
                 .GetProperty("parts")[0]
                 .GetProperty("text")
-                .GetString();
-
-            int Tokens(string name) =>
-                root.TryGetProperty("usageMetadata", out var usage) && usage.TryGetProperty(name, out var count) ? count.GetInt32() : 0;
-
-            return new GeminiResult(
-                GameSettings.Parse(text ?? throw new KeyNotFoundException()),
-                Tokens("promptTokenCount"),
-                Tokens("candidatesTokenCount"),
-                Tokens("thoughtsTokenCount"));
+                .GetString() ?? throw new KeyNotFoundException();
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException)
         {
             throw new InvalidOperationException("Gemini returned no usable answer.", e);
         }
+    }
+
+    // Usage is optional: a response without it still counts as an answer
+    private static GeminiResult ReadResult(string json)
+    {
+        var text = ReadText(json);
+        using var body = JsonDocument.Parse(json);
+        var root = body.RootElement;
+
+        int Tokens(string name) =>
+            root.TryGetProperty("usageMetadata", out var usage) && usage.TryGetProperty(name, out var count) ? count.GetInt32() : 0;
+
+        return new GeminiResult(
+            GameSettings.Parse(text),
+            Tokens("promptTokenCount"),
+            Tokens("candidatesTokenCount"),
+            Tokens("thoughtsTokenCount"));
     }
 
     private static object Number(Limits limits) => new { type = "INTEGER", minimum = limits.Min, maximum = limits.Max };

@@ -36,6 +36,22 @@ namespace SnakeGame
 
         private static async Task MainTab()
         {
+            GameSettings settings;
+            do
+            {
+                var mode = ChooseMode();
+                selectSound.PlaySync();
+                // The AI chat gives no settings when the player backs out of it
+                settings = mode == SetupMode.AI ? await ChatbotTab.TabAsync() : ShowManualSetup();
+            }
+            while (settings == null);
+
+            LoadingTab();
+            PlayTab(settings);
+        }
+
+        private static SetupMode ChooseMode()
+        {
             ClearConsole(BACKGROUND_GREEN);
             DisplayPlate();
 
@@ -69,15 +85,7 @@ namespace SnakeGame
             while (key != ConsoleKey.Enter);
             introSound.Stop();
 
-            await StartGame(modes[selectedIndex]);
-        }
-
-        private static async Task StartGame(SetupMode mode)
-        {
-            selectSound.PlaySync();
-            var settings = mode == SetupMode.AI ? await ChatbotTab.TabAsync() : ShowManualSetup();
-            LoadingTab();
-            PlayTab(settings);
+            return modes[selectedIndex];
         }
 
         private static GameSettings ShowManualSetup()
@@ -99,7 +107,7 @@ namespace SnakeGame
 
         private static void LoadingTab()
         {
-            Console.CursorVisible = false; // Spectre shows the cursor again after its screens
+            Console.CursorVisible = false;
             countdownSound.Play();
 
             ClearConsole(BACKGROUND_GREEN);
