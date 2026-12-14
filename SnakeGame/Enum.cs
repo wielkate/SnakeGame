@@ -4,13 +4,6 @@
     {
         internal enum Row
         {
-            BoardHeight,
-            BoardWidth,
-            FruitNumber,
-            Obstacles,
-            Speed,
-            Board,
-            Snake,
             Info,
             Chat,
             Message

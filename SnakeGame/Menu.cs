@@ -75,9 +75,15 @@ namespace SnakeGame
         private static async Task StartGame(SetupMode mode)
         {
             selectSound.PlaySync();
-            var settings = mode == SetupMode.AI ? await ChatbotTab.TabAsync() : CustomTab.Tab();
+            var settings = mode == SetupMode.AI ? await ChatbotTab.TabAsync() : ShowManualSetup();
             LoadingTab();
             PlayTab(settings);
+        }
+
+        private static GameSettings ShowManualSetup()
+        {
+            ClearConsole(BACKGROUND_GREEN);
+            return ManualSetupScreen.Show();
         }
 
         private static void PlayTab(GameSettings settings)

@@ -13,6 +13,8 @@
         internal const string DARK_GREY = "4c4c4c";
         internal const string GREEN = "5a9063";
         internal const string GREY = "999999";
+        internal const string LILAC = "d2b4f5";
+        internal const string LIME = "8bc34a";
         internal const string MUTED = "4a5f4d";
         internal const string ORANGE = "e08a2c";
         internal const string PLATE_BORDER = "2d4a33";
@@ -22,7 +24,9 @@
         internal const string RED = "e50000";
         internal const string SHIMMER_BRIGHT = "e3ffe8";
         internal const string SHIMMER_SOFT = "8fd19a";
+        internal const string STONE = "7d8f7f";
         internal const string TITLE_DIM = "17301c";
+        internal const string VIOLET = "a06be0";
         internal const string WALL_BG = "1f3524";
         internal const string WHITE = "ffffff";
         internal const string YELLOW = "e5c029";
