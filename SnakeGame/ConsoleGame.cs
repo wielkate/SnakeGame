@@ -15,6 +15,10 @@ namespace SnakeGame
         private const int PanelWidth = 26;
         private const int PanelGap = 3;
         private const int FlashTicks = 3;
+        private const int OverWidth = 30; // as wide as the smallest board
+        private const int OverHeight = 11;
+        private const int CursorFrameMilliseconds = 50;
+        private const int CursorBlinkFrames = 10;
 
         private readonly GameSettings settings;
         private readonly Random random = new Random();
@@ -33,7 +37,8 @@ namespace SnakeGame
 
         private int PanelLeft => (settings.BoardWidth * 2) + PanelGap;
 
-        internal void Play()
+        /// <summary>Plays one round and returns true when the player wants another one.</summary>
+        internal bool Play()
         {
             Console.CursorVisible = false;
             DrawBoard();
@@ -50,8 +55,7 @@ namespace SnakeGame
 
                 if (result == TickResult.HitWall || result == TickResult.HitSelf || result == TickResult.HitObstacle)
                 {
-                    End(result);
-                    return;
+                    return ShowGameOver(result);
                 }
 
                 if (game[tail] == CellType.Free)
@@ -75,12 +79,13 @@ namespace SnakeGame
 
                 if (result == TickResult.Won)
                 {
-                    End(result);
-                    return;
+                    return ShowGameOver(result);
                 }
 
                 Thread.Sleep(Theme.Delay(settings.Speed));
             }
+
+            return false;
         }
 
         private static Direction ReadDirection(Direction current)
@@ -228,20 +233,102 @@ namespace SnakeGame
             Console.Write(FreeDot.Pastel(BOARD_DOT).PastelBg(BOARD_BG) + " ".PastelBg(BOARD_BG));
         }
 
-        private void End(TickResult result)
+        private bool ShowGameOver(TickResult result)
         {
+            var won = result == TickResult.Won;
             var message = result switch
             {
-                TickResult.HitWall => "Game is over. You just hit the wall",
-                TickResult.HitSelf => "Game is over. Don't eat yourself!",
-                TickResult.HitObstacle => "Game is over. You just hit an obstacle",
-                _ => "You filled the whole board. You win!",
+                TickResult.HitWall => "You just hit the wall",
+                TickResult.HitSelf => "Don't eat yourself!",
+                TickResult.HitObstacle => "You just hit an obstacle",
+                _ => "Board full. You win!",
             };
 
             pickSound.Stop();
-            Console.SetCursorPosition(0, Math.Max(settings.BoardHeight, panelBottom) + 1);
-            Console.WriteLine(message.Pastel(result == TickResult.Won ? GREEN : RED).PastelBg(BACKGROUND_GREEN));
-            gameOverSound.PlaySync();
+            gameOverSound.Play();
+            var left = Math.Max(0, ((settings.BoardWidth * 2) - OverWidth) / 2);
+            var top = Math.Max(0, (settings.BoardHeight - OverHeight) / 2);
+            DrawGameOverPlate(left, top, won ? "YOU WIN" : "GAME OVER", message, won ? GREEN : RED);
+            while (Console.KeyAvailable)
+            {
+                Console.ReadKey(true); // Keys pressed while crashing must not pick an option
+            }
+
+            string[] options = { "Play again", "Quit" };
+            var selected = 0;
+            var cursorOn = true;
+            var frame = 0;
+            ConsoleKey key;
+            do
+            {
+                DrawGameOverMenu(left, top + 7, options, selected, cursorOn);
+                while (!Console.KeyAvailable)
+                {
+                    Thread.Sleep(CursorFrameMilliseconds);
+                    if (++frame % CursorBlinkFrames == 0)
+                    {
+                        cursorOn = !cursorOn;
+                        DrawGameOverMenu(left, top + 7, options, selected, cursorOn);
+                    }
+                }
+                cursorOn = true;
+                key = Console.ReadKey(true).Key;
+                if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
+                {
+                    pickSound.Play();
+                    selected = Math.Clamp(selected + (key == ConsoleKey.UpArrow ? -1 : 1), 0, options.Length - 1);
+                }
+            }
+            while (key != ConsoleKey.Enter);
+
+            gameOverSound.Stop();
+            if (selected == 1)
+            {
+                Console.SetCursorPosition(0, Math.Max(settings.BoardHeight, panelBottom) + 1);
+                Console.CursorVisible = true;
+            }
+            return selected == 0;
+        }
+
+        private void DrawGameOverPlate(int left, int top, string title, string message, string messageColor)
+        {
+            var inner = OverWidth - 2;
+            var horizontal = new string('─', inner);
+            WriteAt(left, top, "┌" + horizontal + "┐", PLATE_BORDER);
+            for (var row = 1; row < OverHeight - 1; row++)
+            {
+                WriteAt(left, top + row, "│" + new string(' ', inner) + "│", PLATE_BORDER);
+            }
+            WriteAt(left, top + OverHeight - 1, "└" + horizontal + "┘", PLATE_BORDER);
+
+            WriteAt(left + 1, top + 2, CenterIn(title, inner), WHITE);
+            WriteAt(left + 1, top + 4, CenterIn(message, inner), messageColor);
+            WriteAt(left + 1, top + 5, CenterIn($"Score {game.Score}", inner), BROWN);
+        }
+
+        private void DrawGameOverMenu(int left, int top, string[] options, int selected, bool cursorOn)
+        {
+            var inner = OverWidth - 2;
+            var blockWidth = options.Max(option => option.Length) + 3; // "> " in front and room for the cursor
+            var blockLeft = (inner - blockWidth) / 2;
+            for (var i = 0; i < options.Length; i++)
+            {
+                var isSelected = i == selected;
+                var cursor = isSelected && cursorOn ? "█" : " ";
+                var line = new string(' ', blockLeft) + (isSelected ? "> " : "  ") + options[i] + cursor;
+                WriteAt(left + 1, top + i, line.PadRight(inner), isSelected ? GREEN : WHITE);
+            }
+        }
+
+        private static string CenterIn(string text, int width)
+        {
+            return (new string(' ', Math.Max(0, (width - text.Length) / 2)) + text).PadRight(width);
+        }
+
+        private static void WriteAt(int column, int row, string text, string color)
+        {
+            Console.SetCursorPosition(column, row);
+            Console.Write(text.Pastel(color).PastelBg(BACKGROUND_GREEN));
         }
 
         private const string FreeDot = "·";

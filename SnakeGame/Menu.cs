@@ -82,8 +82,13 @@ namespace SnakeGame
 
         private static void PlayTab(GameSettings settings)
         {
-            ClearConsole(BACKGROUND_GREEN);
-            new ConsoleGame(settings).Play();
+            bool playAgain;
+            do
+            {
+                ClearConsole(BACKGROUND_GREEN);
+                playAgain = new ConsoleGame(settings).Play();
+            }
+            while (playAgain);
         }
 
         private static void LoadingTab()
