@@ -1,18 +1,19 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace SnakeGame.Core;
 
-/// <summary>What Gemini picked, plus the tokens it took. Token counts are 0 when the response has none.</summary>
-public sealed record GeminiResult(GameSettings Settings, int PromptTokens, int OutputTokens, int ThoughtTokens);
+/// <summary>What the model picked, plus the tokens it took. Token counts are 0 when the response has none.</summary>
+public sealed record OpenRouterResult(GameSettings Settings, int PromptTokens, int OutputTokens, int ThoughtTokens);
 
-/// <summary>Asks Gemini to turn a plain-language description into <see cref="GameSettings"/>.</summary>
-public sealed class GeminiClient
+/// <summary>Asks a model on OpenRouter to turn a plain-language description into <see cref="GameSettings"/>.</summary>
+public sealed class OpenRouterClient
 {
-    public const string DefaultModel = "gemini-2.5-flash-lite";
+    public const string DefaultModel = "google/gemini-2.5-flash-lite";
 
-    private const string BaseUrl = "https://generativelanguage.googleapis.com/v1beta/models";
+    private const string Endpoint = "https://openrouter.ai/api/v1/chat/completions";
 
     private static readonly GameSettings Defaults = new();
 
@@ -27,7 +28,7 @@ public sealed class GeminiClient
     // The ranges and choices come from GameSettings, so the model can't be told something the game rejects
     private static readonly object Schema = new
     {
-        type = "OBJECT",
+        type = "object",
         properties = new
         {
             snakeColor = Choice<SnakeColor>(),
@@ -55,10 +56,10 @@ public sealed class GeminiClient
 
     private static readonly object ChatSchema = new
     {
-        type = "OBJECT",
+        type = "object",
         properties = new
         {
-            reply = new { type = "STRING" },
+            reply = new { type = "string" },
             snakeColor = Choice<SnakeColor>(),
             boardColor = Choice<BoardStyle>(),
             boardHeight = Number(GameSettings.HeightRange),
@@ -76,8 +77,9 @@ public sealed class GeminiClient
     private readonly TimeSpan retryDelay;
     private readonly int attempts;
 
+    /// <param name="model">An OpenRouter model id, such as <c>google/gemini-2.5-flash-lite</c>.</param>
     /// <param name="attempts">Most requests sent per call. 1 turns retries off.</param>
-    public GeminiClient(HttpClient http, string apiKey, string model = DefaultModel, TimeSpan? retryDelay = null, int attempts = 3)
+    public OpenRouterClient(HttpClient http, string apiKey, string model = DefaultModel, TimeSpan? retryDelay = null, int attempts = 3)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(attempts, 1);
 
@@ -89,15 +91,15 @@ public sealed class GeminiClient
     }
 
     /// <summary>
-    /// Throws when Gemini stays unreachable, answers with an error, or returns no answer.
+    /// Throws when OpenRouter stays unreachable, answers with an error, or returns no answer.
     /// An answer that cannot be read as settings gives the default settings.
     /// </summary>
     public async Task<GameSettings> GetSettingsAsync(string description, CancellationToken cancellationToken = default) =>
         (await GenerateAsync(description, cancellationToken)).Settings;
 
     /// <summary>Same as <see cref="GetSettingsAsync"/>, and also reports the tokens used.</summary>
-    public async Task<GeminiResult> GenerateAsync(string description, CancellationToken cancellationToken = default) =>
-        ReadResult(await PostAsync(Payload(Instructions, new[] { Content("user", description) }, Schema), cancellationToken));
+    public async Task<OpenRouterResult> GenerateAsync(string description, CancellationToken cancellationToken = default) =>
+        ReadResult(await PostAsync(Payload(Instructions, new[] { Message("user", description) }, "game_settings", Schema), cancellationToken));
 
     /// <summary>
     /// Answers the last message of a setup chat. <paramref name="history"/> holds the whole chat so far and ends with the player.
@@ -105,12 +107,12 @@ public sealed class GeminiClient
     /// </summary>
     public async Task<ChatReply> ChatAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default)
     {
-        var contents = history.Select(turn => Content(turn.FromPlayer ? "user" : "model", turn.Text)).ToArray();
-        var body = await PostAsync(Payload(ChatInstructions, contents, ChatSchema), cancellationToken);
+        var messages = history.Select(turn => Message(turn.FromPlayer ? "user" : "assistant", turn.Text)).ToArray();
+        var body = await PostAsync(Payload(ChatInstructions, messages, "setup_chat_reply", ChatSchema), cancellationToken);
         return ChatReply.Parse(ReadText(body));
     }
 
-    // Retries timeouts, dropped connections, 429 and 5xx. Other errors (bad key, bad request) fail at once.
+    // Retries timeouts, dropped connections, 408, 429 and 5xx. Other errors (bad key, bad request) fail at once.
     private async Task<string> PostAsync(object payload, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
@@ -128,7 +130,7 @@ public sealed class GeminiClient
                         : throw new HttpRequestException(Describe(response.StatusCode, body), null, response.StatusCode);
                 }
             }
-            // A status code means EnsureSuccessStatusCode rejected the answer: not worth another try.
+            // A status code means the answer was rejected: not worth another try.
             // A cancelled token also surfaces as TaskCanceledException, and that must stop the call.
             catch (Exception e) when (!last && !cancellationToken.IsCancellationRequested
                 && e is HttpRequestException { StatusCode: null } or TaskCanceledException)
@@ -139,7 +141,7 @@ public sealed class GeminiClient
         }
     }
 
-    // Gemini says what is wrong in the body (a bad key, a schema it rejects), so keep it: "HTTP 400: API key not valid..."
+    // OpenRouter says what is wrong in the body (a bad key, no credits, a schema it rejects), so keep it: "HTTP 401: No auth credentials found"
     private static string Describe(HttpStatusCode status, string body)
     {
         string detail;
@@ -157,66 +159,76 @@ public sealed class GeminiClient
         return detail.Length == 0 ? $"HTTP {(int)status}" : $"HTTP {(int)status}: {detail}";
     }
 
-    private static object Content(string role, string text) => new { role, parts = new[] { new { text } } };
+    private static object Message(string role, string content) => new { role, content };
 
-    // The instructions travel apart from what the player typed
-    private static object Payload(string instructions, object[] contents, object schema) => new
+    // The instructions travel apart from what the player typed, as the system message.
+    // require_parameters keeps OpenRouter from routing to a provider that would ignore the JSON schema.
+    private object Payload(string instructions, object[] messages, string schemaName, object schema) => new
     {
-        systemInstruction = new { parts = new[] { new { text = instructions } } },
-        contents,
-        generationConfig = new { responseMimeType = "application/json", responseSchema = schema },
+        model,
+        messages = messages.Prepend(Message("system", instructions)).ToArray(),
+        response_format = new { type = "json_schema", json_schema = new { name = schemaName, strict = false, schema } },
+        provider = new { require_parameters = true },
     };
 
     private HttpRequestMessage CreateRequest(object payload)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/{model}:generateContent")
+        var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
         {
             Content = JsonContent.Create(payload),
         };
-        request.Headers.Add("x-goog-api-key", apiKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        request.Headers.Add("X-Title", "SnakeGame");
         return request;
     }
 
     private static bool IsTransient(HttpStatusCode status) =>
-        status == HttpStatusCode.TooManyRequests || (int)status >= 500;
+        status is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)status >= 500;
 
-    // A blocked or empty answer has no candidates, so report it instead of silently using defaults
+    // A blocked or empty answer has no choices or no content, so report it instead of silently using defaults
     private static string ReadText(string json)
     {
         try
         {
             using var body = JsonDocument.Parse(json);
             return body.RootElement
-                .GetProperty("candidates")[0]
+                .GetProperty("choices")[0]
+                .GetProperty("message")
                 .GetProperty("content")
-                .GetProperty("parts")[0]
-                .GetProperty("text")
                 .GetString() ?? throw new KeyNotFoundException();
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException)
         {
-            throw new InvalidOperationException("Gemini returned no usable answer.", e);
+            throw new InvalidOperationException("OpenRouter returned no usable answer.", e);
         }
     }
 
-    // Usage is optional: a response without it still counts as an answer
-    private static GeminiResult ReadResult(string json)
+    // Usage is optional: a response without it still counts as an answer.
+    // completion_tokens already includes the reasoning tokens, so they are split out to be priced like the output.
+    private static OpenRouterResult ReadResult(string json)
     {
         var text = ReadText(json);
         using var body = JsonDocument.Parse(json);
         var root = body.RootElement;
 
-        int Tokens(string name) =>
-            root.TryGetProperty("usageMetadata", out var usage) && usage.TryGetProperty(name, out var count) ? count.GetInt32() : 0;
+        int Count(JsonElement from, string name) =>
+            from.ValueKind == JsonValueKind.Object && from.TryGetProperty(name, out var count) && count.ValueKind == JsonValueKind.Number
+                ? count.GetInt32()
+                : 0;
 
-        return new GeminiResult(
+        var usage = root.TryGetProperty("usage", out var u) ? u : default;
+        var thoughts = usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty("completion_tokens_details", out var details)
+            ? Count(details, "reasoning_tokens")
+            : 0;
+
+        return new OpenRouterResult(
             GameSettings.Parse(text),
-            Tokens("promptTokenCount"),
-            Tokens("candidatesTokenCount"),
-            Tokens("thoughtsTokenCount"));
+            Count(usage, "prompt_tokens"),
+            Math.Max(0, Count(usage, "completion_tokens") - thoughts),
+            thoughts);
     }
 
-    private static object Number(Limits limits) => new { type = "INTEGER", minimum = limits.Min, maximum = limits.Max };
+    private static object Number(Limits limits) => new { type = "integer", minimum = limits.Min, maximum = limits.Max };
 
-    private static object Choice<T>() where T : struct, Enum => new { type = "STRING", @enum = Enum.GetNames<T>() };
+    private static object Choice<T>() where T : struct, Enum => new { type = "string", @enum = Enum.GetNames<T>() };
 }

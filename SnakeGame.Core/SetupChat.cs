@@ -81,9 +81,9 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new InvalidOperationException("Gemini returned no usable answer.", e);
+            throw new InvalidOperationException("The model returned no usable answer.", e);
         }
 
-        throw new InvalidOperationException("Gemini returned no usable answer.");
+        throw new InvalidOperationException("The model returned no usable answer.");
     }
 }

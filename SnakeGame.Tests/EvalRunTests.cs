@@ -18,7 +18,8 @@ public class EvalRunTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
-            Prompts.Add(body.RootElement.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!);
+            // messages[0] is the system message, the description follows it
+            Prompts.Add(body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!);
             return answers[Math.Min(Prompts.Count, answers.Length) - 1]();
         }
     }
@@ -28,8 +29,13 @@ public class EvalRunTests
         {
             Content = new StringContent(JsonSerializer.Serialize(new
             {
-                candidates = new[] { new { content = new { parts = new[] { new { text = settings } } } } },
-                usageMetadata = new { promptTokenCount = prompt, candidatesTokenCount = output, thoughtsTokenCount = thoughts },
+                choices = new[] { new { message = new { role = "assistant", content = settings } } },
+                usage = new
+                {
+                    prompt_tokens = prompt,
+                    completion_tokens = output + thoughts,
+                    completion_tokens_details = new { reasoning_tokens = thoughts },
+                },
             })),
         };
 
@@ -37,7 +43,7 @@ public class EvalRunTests
 
     private static Task<ModelRun> Run(Canned handler, int runs, params EvalCase[] cases)
     {
-        var client = new GeminiClient(new HttpClient(handler), "key", "m", TimeSpan.Zero, attempts: 1);
+        var client = new OpenRouterClient(new HttpClient(handler), "key", "m", TimeSpan.Zero, attempts: 1);
         return Runner.RunAsync("m", client, cases, runs, TextWriter.Null, CancellationToken.None);
     }
 
@@ -113,7 +119,7 @@ public class EvalRunTests
     {
         using var cancellation = new CancellationTokenSource();
         var handler = new Canned(Reply("{}"));
-        var client = new GeminiClient(new HttpClient(handler), "key", "m", TimeSpan.Zero, attempts: 1);
+        var client = new OpenRouterClient(new HttpClient(handler), "key", "m", TimeSpan.Zero, attempts: 1);
         var log = new StringWriter();
 
         cancellation.Cancel();

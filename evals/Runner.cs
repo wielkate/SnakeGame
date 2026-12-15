@@ -36,7 +36,7 @@ internal static class Runner
     /// </summary>
     public static async Task<ModelRun> RunAsync(
         string model,
-        GeminiClient client,
+        OpenRouterClient client,
         IReadOnlyList<EvalCase> cases,
         int runs,
         TextWriter log,
@@ -68,7 +68,7 @@ internal static class Runner
     }
 
     private static async Task<(Observation Observation, string? Stop)> AskAsync(
-        string model, GeminiClient client, EvalCase c, int run, CancellationToken cancellationToken)
+        string model, OpenRouterClient client, EvalCase c, int run, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         try
@@ -81,9 +81,9 @@ internal static class Runner
         }
         catch (HttpRequestException e)
         {
-            // A used-up quota, a rejected key or an unknown model fail every case alike, so asking more would only waste quota
-            var stop = e.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound
-                ? $"HTTP {(int)e.StatusCode}: the quota is used up, the key was rejected or the model does not exist"
+            // A used-up quota or credit balance, a rejected key or an unknown model fail every case alike, so asking more would only waste quota
+            var stop = e.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound
+                ? $"HTTP {(int)e.StatusCode}: the quota or credits are used up, the key was rejected or the model does not exist"
                 : null;
 
             return (Failed(model, c, run, started, e.StatusCode is null ? $"network: {e.Message}" : e.Message), stop);
@@ -94,7 +94,7 @@ internal static class Runner
         }
         catch (InvalidOperationException e)
         {
-            // Gemini answered without usable text, for example when it blocked the prompt
+            // The model answered without usable text, for example when it blocked the prompt
             return (Failed(model, c, run, started, e.Message), null);
         }
     }

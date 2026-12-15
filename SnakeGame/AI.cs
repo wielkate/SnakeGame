@@ -11,17 +11,22 @@ namespace SnakeGame
     {
         private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
-        /// <summary>Returns Gemini's answer to the chat so far, or throws if it can't be reached.</summary>
+        /// <summary>Returns the model's answer to the chat so far, or throws if OpenRouter can't be reached.</summary>
         internal static Task<ChatReply> Chat(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken)
         {
-            var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+            var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
             if (string.IsNullOrWhiteSpace(key))
             {
-                throw new InvalidOperationException("GEMINI_API_KEY is not set.");
+                throw new InvalidOperationException("OPENROUTER_API_KEY is not set.");
             }
 
-            var model = Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? GeminiClient.DefaultModel;
-            return new GeminiClient(client, key, model).ChatAsync(history, cancellationToken);
+            var model = Environment.GetEnvironmentVariable("OPENROUTER_MODEL");
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                model = OpenRouterClient.DefaultModel;
+            }
+
+            return new OpenRouterClient(client, key, model).ChatAsync(history, cancellationToken);
         }
     }
 }

@@ -8,13 +8,13 @@ namespace SnakeGame.Evals;
 internal static class Program
 {
     private const string Usage = """
-        Scores how well Gemini turns plain-language descriptions into game settings.
+        Scores how well models on OpenRouter turn plain-language descriptions into game settings.
 
           dotnet run --project evals -- [--models a,b] [--runs N]       (from the repository root)
-          $env:GEMINI_API_KEY = "your-key"                              (PowerShell)
+          $env:OPENROUTER_API_KEY = "your-key"                          (PowerShell)
 
-          --models a,b   models to compare. Default: the list in models.json,
-                         which also holds the prices behind the cost column
+          --models a,b   OpenRouter model ids to compare, such as google/gemini-2.5-flash-lite.
+                         Default: the list in models.json, which also holds the prices behind the cost column
           --runs N       times each case is asked per model. Default 1
 
         Every case is one request per run, and retries are off. Mind the rate limits yourself.
@@ -69,10 +69,10 @@ internal static class Program
         var prices = LoadModels(Path.Combine("evals", "models.json"));
         models ??= prices.Keys.ToArray();
 
-        var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
         if (string.IsNullOrWhiteSpace(key))
         {
-            throw new ArgumentException("Set GEMINI_API_KEY to run the evals.");
+            throw new ArgumentException("Set OPENROUTER_API_KEY to run the evals.");
         }
 
         using var cancellation = new CancellationTokenSource();
@@ -90,7 +90,7 @@ internal static class Program
         foreach (var model in models)
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-            var client = new GeminiClient(http, key, model, attempts: 1);
+            var client = new OpenRouterClient(http, key, model, attempts: 1);
             var run = await Runner.RunAsync(model, client, cases, runs, Console.Error, cancellation.Token);
             modelRuns.Add(run with { Price = prices.GetValueOrDefault(model) });
 
@@ -123,7 +123,7 @@ internal static class Program
 
     private sealed record ModelsFile(Dictionary<string, ModelEntry>? Models);
 
-    // The requests-per-minute and per-day limits in the file are for the reader and are ignored
+    // Anything else in an entry is for the reader and is ignored
     private sealed record ModelEntry(double? InputPricePerMillion, double? OutputPricePerMillion)
     {
         public TokenPrice? Price => InputPricePerMillion is { } input && OutputPricePerMillion is { } output ? new TokenPrice(input, output) : null;

@@ -34,17 +34,17 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 ## Tech stack
 
 - **Language:** C# (.NET 10)
-- **AI:** Gemini API, structured output (default model `gemini-2.5-flash-lite`)
+- **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-2.5-flash-lite`)
 - **Libraries:** Figgle (ASCII art banners), Pastel (colored console text)
 - **Tests:** xUnit
 - **IDE:** Visual Studio
 
 ## Project structure
 
-- `SnakeGame.Core`: game rules, settings validation and the Gemini client (the only network access), with no console
+- `SnakeGame.Core`: game rules, settings validation and the OpenRouter client (the only network access), with no console
 - `SnakeGame`: the Windows console app
 - `SnakeGame.Tests`: xUnit tests for the core and the eval tooling
-- `evals`: scores one-shot settings extraction against the real Gemini API (not the multi-turn chat)
+- `evals`: scores one-shot settings extraction against the real OpenRouter API (not the multi-turn chat)
 
 ## Installation
 
@@ -57,8 +57,8 @@ dotnet test
 ```
 
 ```powershell
-$env:GEMINI_API_KEY = "your-key"
-$env:GEMINI_MODEL = "gemini-3.1-flash-lite"   # optional
+$env:OPENROUTER_API_KEY = "your-key"
+$env:OPENROUTER_MODEL = "google/gemini-3.1-flash-lite"   # optional, any OpenRouter model id that supports structured outputs
 ```
 
 ## AI evals
@@ -70,13 +70,13 @@ Run from the repository root:
 dotnet run --project evals
 
 # Choose the models, and ask each case 5 times
-dotnet run --project evals --models gemini-3.1-flash-lite --runs 5
+dotnet run --project evals --models google/gemini-3.1-flash-lite --runs 5
 ```
 
-Every model gets a report in its own folder: `evals/results/<model>/`.
+Every model gets a report in its own folder: `evals/results/<model>/`, with `/` in the model id written as `_`.
 
 ### Eval results (2026-12-13)
-51 cases × 5 times (255 requests per model).
+51 cases × 5 times (255 requests per model). These runs predate the move to OpenRouter and went straight to the Gemini API, so latency and cost may differ through OpenRouter.
 
 |                                | gemini-3.1-flash-lite | gemini-3.5-flash-lite |
 |--------------------------------|----------------------:|----------------------:|

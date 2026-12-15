@@ -16,7 +16,7 @@ public class SetupChatTests
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(JsonSerializer.Serialize(
-                    new { candidates = new[] { new { content = new { parts = new[] { new { text = answer } } } } } })),
+                    new { choices = new[] { new { message = new { role = "assistant", content = answer } } } })),
             };
         }
     }
@@ -25,14 +25,14 @@ public class SetupChatTests
     public async Task Sends_the_whole_chat_with_who_said_what()
     {
         var handler = new FakeHandler("""{ "reply": "Huge it is.", "boardHeight": 28, "boardWidth": 26 }""");
-        var client = new GeminiClient(new HttpClient(handler), "key");
+        var client = new OpenRouterClient(new HttpClient(handler), "key");
 
         var reply = await client.ChatAsync([new(true, "fast snake"), new(false, "How big?"), new(true, "huge")]);
 
         using var body = JsonDocument.Parse(handler.Body);
-        var contents = body.RootElement.GetProperty("contents").EnumerateArray().ToList();
-        Assert.Equal(["user", "model", "user"], contents.Select(c => c.GetProperty("role").GetString()));
-        Assert.Equal("huge", contents[2].GetProperty("parts")[0].GetProperty("text").GetString());
+        var messages = body.RootElement.GetProperty("messages").EnumerateArray().ToList();
+        Assert.Equal(["system", "user", "assistant", "user"], messages.Select(m => m.GetProperty("role").GetString()));
+        Assert.Equal("huge", messages[3].GetProperty("content").GetString());
         Assert.Equal("Huge it is.", reply.Text);
         Assert.Equal(1, reply.Settings.SettledCount);
     }

@@ -1,23 +1,17 @@
 {
-    "note": "The models to compare when --models is not given. The prices are US dollars per million tokens on the paid tier (text input, thinking billed as output), from ai.google.dev/gemini-api/docs/pricing as of 2026-10-27, and give the report its cost column: the free tier costs nothing, the cost shows what the same run would cost with a paid key. The requests-per-minute and per-day limits are the free-tier ones in Google AI Studio on 2026-12-12, for your reference only: the eval does not track them. Prices and limits change, so edit this file to match.",
+    "note": "The OpenRouter models to compare when --models is not given. The prices are US dollars per million tokens (text input, reasoning billed as output) and give the report its cost column. They were carried over from Google's list price of 2026-10-27 (ai.google.dev/gemini-api/docs/pricing); check each model's page on openrouter.ai for what you pay, and edit this file to match. OpenRouter applies the rate limits of the account and of the provider it routes to, and the eval does not track them.",
     "models": {
-        "gemini-3.5-flash-lite": {
+        "google/gemini-3.5-flash-lite": {
             "inputPricePerMillion": 0.30,
-            "outputPricePerMillion": 2.50,
-            "requestsPerMinute": 15,
-            "requestsPerDay": 500
+            "outputPricePerMillion": 2.50
         },
-        "gemini-3.1-flash-lite": {
+        "google/gemini-3.1-flash-lite": {
             "inputPricePerMillion": 0.25,
-            "outputPricePerMillion": 1.50,
-            "requestsPerMinute": 15,
-            "requestsPerDay": 500
+            "outputPricePerMillion": 1.50
         },
-        "gemini-2.5-flash-lite": {
+        "google/gemini-2.5-flash-lite": {
             "inputPricePerMillion": 0.10,
-            "outputPricePerMillion": 0.40,
-            "requestsPerMinute": 10,
-            "requestsPerDay": 20
+            "outputPricePerMillion": 0.40
         }
     }
 }
