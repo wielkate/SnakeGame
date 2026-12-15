@@ -4,18 +4,20 @@ using SnakeGame.Core;
 
 namespace SnakeGame.Tests;
 
-public class GeminiClientTests
+public class OpenRouterClientTests
 {
     // Plays the given answers in order and repeats the last one; records what was sent
     private sealed class FakeHandler(params Func<HttpResponseMessage>[] answers) : HttpMessageHandler
     {
         public List<string> Bodies { get; } = new();
         public List<string> Keys { get; } = new();
+        public List<Uri> Urls { get; } = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
-            Keys.Add(request.Headers.GetValues("x-goog-api-key").Single());
+            Keys.Add(request.Headers.Authorization!.ToString());
+            Urls.Add(request.RequestUri!);
             return answers[Math.Min(Bodies.Count, answers.Length) - 1]();
         }
     }
@@ -23,16 +25,16 @@ public class GeminiClientTests
     private static HttpResponseMessage Answer(string text) => new(HttpStatusCode.OK)
     {
         Content = new StringContent(JsonSerializer.Serialize(
-            new { candidates = new[] { new { content = new { parts = new[] { new { text } } } } } })),
+            new { choices = new[] { new { message = new { role = "assistant", content = text } } } })),
     };
 
     private static HttpResponseMessage Status(HttpStatusCode code) => new(code);
 
-    private static GeminiClient NewClient(FakeHandler handler) =>
+    private static OpenRouterClient NewClient(FakeHandler handler) =>
         new(new HttpClient(handler), "test-key", retryDelay: TimeSpan.Zero);
 
     [Fact]
-    public async Task Returns_the_settings_Gemini_picked()
+    public async Task Returns_the_settings_the_model_picked()
     {
         var handler = new FakeHandler(() => Answer("""{ "snakeColor": "Violet", "speed": "Slow", "boardHeight": 500 }"""));
 
@@ -53,23 +55,41 @@ public class GeminiClientTests
 
         using var body = JsonDocument.Parse(handler.Bodies.Single());
         var root = body.RootElement;
-        var config = root.GetProperty("generationConfig");
-        var properties = config.GetProperty("responseSchema").GetProperty("properties");
+        var format = root.GetProperty("response_format");
+        var properties = format.GetProperty("json_schema").GetProperty("schema").GetProperty("properties");
+        var messages = root.GetProperty("messages").EnumerateArray().ToList();
 
-        Assert.Equal("test-key", handler.Keys.Single());
-        Assert.Equal("application/json", config.GetProperty("responseMimeType").GetString());
+        Assert.Equal("https://openrouter.ai/api/v1/chat/completions", handler.Urls.Single().ToString());
+        Assert.Equal("Bearer test-key", handler.Keys.Single());
+        Assert.Equal(OpenRouterClient.DefaultModel, root.GetProperty("model").GetString());
+        Assert.Equal("json_schema", format.GetProperty("type").GetString());
+        Assert.True(root.GetProperty("provider").GetProperty("require_parameters").GetBoolean());
         Assert.Equal(new[] { "Slow", "Medium", "Fast" },
             properties.GetProperty("speed").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal(GameSettings.HeightRange.Min, properties.GetProperty("boardHeight").GetProperty("minimum").GetInt32());
         Assert.Equal(GameSettings.HeightRange.Max, properties.GetProperty("boardHeight").GetProperty("maximum").GetInt32());
-        Assert.Equal(description, root.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString());
-        Assert.DoesNotContain(description, root.GetProperty("systemInstruction").ToString());
+        Assert.Equal(["system", "user"], messages.Select(m => m.GetProperty("role").GetString()));
+        Assert.Equal(description, messages[1].GetProperty("content").GetString());
+        Assert.DoesNotContain(description, messages[0].ToString());
+    }
+
+    [Fact]
+    public async Task Sends_the_model_it_was_given()
+    {
+        var handler = new FakeHandler(() => Answer("{}"));
+        var client = new OpenRouterClient(new HttpClient(handler), "test-key", "anthropic/claude-haiku-4.5", TimeSpan.Zero);
+
+        await client.GetSettingsAsync("anything");
+
+        using var body = JsonDocument.Parse(handler.Bodies.Single());
+        Assert.Equal("anthropic/claude-haiku-4.5", body.RootElement.GetProperty("model").GetString());
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.RequestTimeout)]
     [InlineData(HttpStatusCode.TooManyRequests)]
     [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task Retries_when_Gemini_is_busy(HttpStatusCode busy)
+    public async Task Retries_when_OpenRouter_is_busy(HttpStatusCode busy)
     {
         var handler = new FakeHandler(() => Status(busy), () => Answer("""{ "speed": "Medium" }"""));
 
@@ -107,6 +127,8 @@ public class GeminiClientTests
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.PaymentRequired)]
     [InlineData(HttpStatusCode.Forbidden)]
     public async Task Does_not_retry_errors_a_second_try_cannot_fix(HttpStatusCode rejected)
     {
@@ -118,8 +140,9 @@ public class GeminiClientTests
     }
 
     [Theory]
-    [InlineData("""{ "candidates": [] }""")]
-    [InlineData("""{ "promptFeedback": { "blockReason": "SAFETY" } }""")]
+    [InlineData("""{ "choices": [] }""")]
+    [InlineData("""{ "choices": [ { "message": { "role": "assistant", "content": null } } ] }""")]
+    [InlineData("""{ "error": { "code": 502, "message": "Provider returned error" } }""")]
     [InlineData("not json")]
     public async Task Reports_an_answer_without_text(string body)
     {
@@ -140,17 +163,23 @@ public class GeminiClientTests
     {
         Content = new StringContent(JsonSerializer.Serialize(new
         {
-            candidates = new[] { new { content = new { parts = new[] { new { text } } } } },
-            usageMetadata = usage,
+            choices = new[] { new { message = new { role = "assistant", content = text } } },
+            usage,
         })),
     };
 
     [Fact]
-    public async Task Reports_the_tokens_used()
+    public async Task Reports_the_tokens_used_and_splits_the_reasoning_tokens_from_the_output()
     {
         var handler = new FakeHandler(() => AnswerWithUsage(
             """{ "speed": "Slow" }""",
-            new { promptTokenCount = 120, candidatesTokenCount = 30, thoughtsTokenCount = 7, totalTokenCount = 157 }));
+            new
+            {
+                prompt_tokens = 120,
+                completion_tokens = 37,
+                total_tokens = 157,
+                completion_tokens_details = new { reasoning_tokens = 7 },
+            }));
 
         var result = await NewClient(handler).GenerateAsync("slow");
 
@@ -158,6 +187,18 @@ public class GeminiClientTests
         Assert.Equal(120, result.PromptTokens);
         Assert.Equal(30, result.OutputTokens);
         Assert.Equal(7, result.ThoughtTokens);
+    }
+
+    [Fact]
+    public async Task Counts_no_reasoning_tokens_when_the_usage_has_no_details()
+    {
+        var handler = new FakeHandler(() => AnswerWithUsage("""{ "speed": "Slow" }""", new { prompt_tokens = 80, completion_tokens = 12 }));
+
+        var result = await NewClient(handler).GenerateAsync("slow");
+
+        Assert.Equal(80, result.PromptTokens);
+        Assert.Equal(12, result.OutputTokens);
+        Assert.Equal(0, result.ThoughtTokens);
     }
 
     [Fact]
@@ -176,7 +217,7 @@ public class GeminiClientTests
     public async Task Sends_a_single_request_when_retries_are_off()
     {
         var handler = new FakeHandler(() => Status(HttpStatusCode.TooManyRequests));
-        var client = new GeminiClient(new HttpClient(handler), "test-key", retryDelay: TimeSpan.Zero, attempts: 1);
+        var client = new OpenRouterClient(new HttpClient(handler), "test-key", retryDelay: TimeSpan.Zero, attempts: 1);
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GenerateAsync("anything"));
 
@@ -200,16 +241,16 @@ public class GeminiClientTests
     }
 
     [Fact]
-    public async Task Keeps_what_Gemini_says_about_a_rejected_request()
+    public async Task Keeps_what_OpenRouter_says_about_a_rejected_request()
     {
-        var handler = new FakeHandler(() => new HttpResponseMessage(HttpStatusCode.BadRequest)
+        var handler = new FakeHandler(() => new HttpResponseMessage(HttpStatusCode.Unauthorized)
         {
-            Content = new StringContent("""{ "error": { "code": 400, "message": "API key not valid." } }"""),
+            Content = new StringContent("""{ "error": { "code": 401, "message": "No auth credentials found" } }"""),
         });
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => NewClient(handler).GenerateAsync("anything"));
 
-        Assert.Equal(HttpStatusCode.BadRequest, error.StatusCode);
-        Assert.Equal("HTTP 400: API key not valid.", error.Message);
+        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
+        Assert.Equal("HTTP 401: No auth credentials found", error.Message);
     }
 }

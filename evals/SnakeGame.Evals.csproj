@@ -15,6 +15,7 @@
   <!-- The program and the tests that read the dataset find these next to the executable -->
   <ItemGroup>
     <None Update="cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="chat-cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="models.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

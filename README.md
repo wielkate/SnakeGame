@@ -22,6 +22,7 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 | Networks and quotas fail         | Retry timeouts, dropped connections                              |
 | Offline testing                  | Fake HTTP handler in tests                                       |
 | Output variance                  | Multi-run evals tracking pass rate, flaky cases, and consistency |
+| Multi-turn drift                 | Scripted chat evals: changed minds, small talk, unasked settings |
 | Latency and cost                 | Tracked                                                          |                              
 | Model comparison                 | Runs identical cases per model                                   |
 
@@ -34,17 +35,17 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 ## Tech stack
 
 - **Language:** C# (.NET 10)
-- **AI:** Gemini API, structured output (default model `gemini-2.5-flash-lite`)
+- **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-2.5-flash-lite`)
 - **Libraries:** Figgle (ASCII art banners), Pastel (colored console text)
 - **Tests:** xUnit
 - **IDE:** Visual Studio
 
 ## Project structure
 
-- `SnakeGame.Core`: game rules, settings validation and the Gemini client (the only network access), with no console
+- `SnakeGame.Core`: game rules, settings validation and the OpenRouter client (the only network access), with no console
 - `SnakeGame`: the Windows console app
 - `SnakeGame.Tests`: xUnit tests for the core and the eval tooling
-- `evals`: scores one-shot settings extraction against the real Gemini API (not the multi-turn chat)
+- `evals`: scores settings extraction against the real OpenRouter API, both one-shot descriptions and scripted multi-turn setup chats
 
 ## Installation
 
@@ -57,8 +58,8 @@ dotnet test
 ```
 
 ```powershell
-$env:GEMINI_API_KEY = "your-key"
-$env:GEMINI_MODEL = "gemini-3.1-flash-lite"   # optional
+$env:OPENROUTER_API_KEY = "your-key"
+$env:OPENROUTER_MODEL = "google/gemini-3.1-flash-lite"   # optional, any OpenRouter model id that supports structured outputs
 ```
 
 ## AI evals
@@ -70,13 +71,33 @@ Run from the repository root:
 dotnet run --project evals
 
 # Choose the models, and ask each case 5 times
-dotnet run --project evals --models gemini-3.1-flash-lite --runs 5
+dotnet run --project evals --models google/gemini-3.1-flash-lite --runs 5
 ```
 
-Every model gets a report in its own folder: `evals/results/<model>/`.
+Every model gets a report in its own folder: `evals/results/<model>/`, with `/` in the model id written as `_`.
+
+### Chat evals
+
+The game's AI setup is a conversation, so a one-shot description does not cover it. `--chat` plays the scripted chats in `evals/chat-cases.json` the way the game does: the whole chat so far goes to the model on every turn, its answers are kept as it wrote them, and what it heard is merged into the settings.
+
+```powershell
+# Every chat once on the models listed in evals/models.json
+dotnet run --project evals --chat
+
+# Choose the models, and play each chat 3 times
+dotnet run --project evals --chat --models google/gemini-3.1-flash-lite --runs 3
+```
+
+A chat passes when, after its last turn:
+
+- the settings meet what the case expects (same syntax as `cases.json`; a topic nobody settled counts as its default),
+- the number of settled topics is exactly what the case says, which catches a model that fills in what the player never said,
+- every reply is at most two sentences, as the model is told.
+
+The chats cover gathering settings over several turns or in one message, changing one's mind, asking the model to choose, small talk and off-topic questions, prompt injection, another language, and a late change after six topics were settled. In the report one "request" is one whole chat, so its latency and tokens cover every turn. Reports go to `evals/results/chat/<model>/`.
 
 ### Eval results (2026-12-13)
-51 cases × 5 times (255 requests per model).
+51 cases × 5 times (255 requests per model). These runs predate the move to OpenRouter and went straight to the Gemini API, so latency and cost may differ through OpenRouter.
 
 |                                | gemini-3.1-flash-lite | gemini-3.5-flash-lite |
 |--------------------------------|----------------------:|----------------------:|
