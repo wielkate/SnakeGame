@@ -9,7 +9,10 @@ using static SnakeGame.Colors;
 
 namespace SnakeGame
 {
-    /// <summary>A shimmering LOADING title above a gradient progress bar with a stage line, a fact and a phone below.</summary>
+    /// <summary>
+    /// A shimmering gradient LOADING title above a gradient progress bar with a stage line and a fact,
+    /// and a Nokia phone playing Snake beside them when the window is big enough.
+    /// </summary>
     internal static class LoadingScreen
     {
         private const string Word = "LOADING";
@@ -17,6 +20,10 @@ namespace SnakeGame
         private const int GlyphHeight = 5;
         private const int FrameMilliseconds = 40;
         private const int BlinkFrames = 6;
+        private const int BarSuffix = 5; // " 100%"
+        private const int PhoneGap = 4;
+        private const string TitleStart = "2f5f3a";
+        private const string TitleEnd = "8fe39d";
 
         private static readonly string[] Stages =
         {
@@ -24,20 +31,6 @@ namespace SnakeGame
             "Spawning fruit",
             "Laying obstacles",
             "Tuning speed"
-        };
-
-        private static readonly string[] Phone =
-        {
-            ".-----------.",
-            "|  .-----.  |",
-            "|  |NOKIA|  |",
-            "|  |     |  |",
-            "|  `-----'  |",
-            "| [1][2][3] |",
-            "| [4][5][6] |",
-            "| [7][8][9] |",
-            "| [*][0][#] |",
-            "`-----------'"
         };
 
         private static readonly int TitleColumns = Word.Length * (GlyphWidth + 1) - 1;
@@ -60,32 +53,47 @@ namespace SnakeGame
         internal static void Run(string fact)
         {
             var width = Console.WindowWidth;
-            var pixelWidth = width >= TitleColumns * 2 + 4 ? 2 : 1; // a console cell is about twice as tall as wide
+            var height = Console.WindowHeight;
+
+            // The phone stands to the right of the text when the window is wide and tall enough for both
+            var showPhone = width >= TitleColumns + BarSuffix + PhoneGap + NokiaPhone.Width + 2 && height > NokiaPhone.Rows;
+            var reserved = showPhone ? PhoneGap + NokiaPhone.Width : 0;
+
+            var pixelWidth = width >= TitleColumns * 2 + 4 + reserved ? 2 : 1; // a console cell is about twice as tall as wide
             var titleWidth = TitleColumns * pixelWidth;
-            var showTitle = titleWidth <= width;
-            var barLength = Math.Max(1, Math.Min(titleWidth, width - 12));
-            var top = Math.Max(0, (Console.WindowHeight - 25) / 2);
+            var showTitle = titleWidth <= width - reserved;
+            var barLength = Math.Max(1, Math.Min(titleWidth, width - reserved - 12));
+            var textWidth = Math.Max(titleWidth, barLength + BarSuffix);
+            var blockLeft = Math.Max(0, (width - (textWidth + reserved)) / 2);
+            var titleLeft = blockLeft + Math.Max(0, (textWidth - titleWidth) / 2);
+            var barLeft = blockLeft + Math.Max(0, (textWidth - (barLength + BarSuffix)) / 2);
+            var phoneLeft = blockLeft + textWidth + PhoneGap;
+
+            var factWidth = Math.Max(20, Math.Min(width - reserved - 4, barLength + 10));
+            var factLines = new[] { "Did you know?" }.Concat(Wrap(fact, factWidth)).ToList();
+            var textHeight = GlyphHeight + 2 + 3 + factLines.Count; // title, bar and stage, fact
+
+            // The text is centered next to the phone, or on its own in a small window
+            var phoneTop = Math.Max(0, (height - NokiaPhone.Rows) / 2);
+            var top = showPhone
+                ? phoneTop + Math.Max(0, (NokiaPhone.Rows - textHeight) / 2)
+                : Math.Max(0, (height - textHeight) / 2);
             var barRow = top + GlyphHeight + 2;
-            var titleLeft = Math.Max(0, (width - titleWidth) / 2);
-            var barLeft = Math.Max(0, (width - (barLength + 5)) / 2); // 5 is " 100%"
 
             var stageWidth = Stages.Max(stage => stage.Length);
-            var factWidth = Math.Max(20, Math.Min(width - 4, barLength + 10));
             var factRow = barRow + 3;
-            foreach (var line in new[] { "Did you know?" }.Concat(Wrap(fact, factWidth)))
+            foreach (var line in factLines)
             {
-                WriteCentered(line, factRow++, GREEN, width);
+                WriteCentered(line, factRow++, GREEN, blockLeft, textWidth, height);
             }
 
-            factRow++; // empty line above the phone
-            foreach (var line in Phone)
-            {
-                WriteCentered(line, factRow++, BROWN, width);
-            }
+            var phone = showPhone ? new NokiaPhone() : null;
+            phone?.Draw(phoneLeft, phoneTop, 0, true);
 
             for (var percent = 0; percent <= 100; percent++)
             {
                 var seconds = percent * FrameMilliseconds / 1000.0;
+                var blink = percent / BlinkFrames % 2 == 0;
                 if (showTitle)
                 {
                     for (var row = 0; row < GlyphHeight; row++)
@@ -95,20 +103,21 @@ namespace SnakeGame
                     }
                 }
                 Console.SetCursorPosition(barLeft, barRow);
-                Console.Write(Bar(percent, barLength, percent / BlinkFrames % 2 == 0));
+                Console.Write(Bar(percent, barLength, blink));
                 Console.SetCursorPosition(barLeft, barRow + 1);
                 Console.Write(Stages[Math.Min(Stages.Length - 1, percent / 25)].PadRight(stageWidth).Pastel(BROWN).PastelBg(BACKGROUND_GREEN));
+                phone?.DrawScreen(phoneLeft, phoneTop, percent, blink);
                 Thread.Sleep(FrameMilliseconds);
             }
         }
 
-        private static void WriteCentered(string text, int row, string color, int width)
+        private static void WriteCentered(string text, int row, string color, int left, int width, int height)
         {
-            if (row >= Console.WindowHeight - 1)
+            if (row >= height - 1)
             {
                 return;
             }
-            Console.SetCursorPosition(Math.Max(0, (width - text.Length) / 2), row);
+            Console.SetCursorPosition(left + Math.Max(0, (width - text.Length) / 2), row);
             Console.Write(text.Pastel(color).PastelBg(BACKGROUND_GREEN));
         }
 
@@ -144,7 +153,7 @@ namespace SnakeGame
                 {
                     color = distance < 1.5 ? SHIMMER_BRIGHT
                         : distance < 4 && lit ? SHIMMER_SOFT
-                        : lit ? GREEN
+                        : lit ? Gradient(column, row)
                         : TITLE_DIM;
                 }
                 if (color != runColor)
@@ -156,6 +165,13 @@ namespace SnakeGame
             }
             Flush();
             return result.ToString();
+        }
+
+        // Dark green on the left to light green on the right, like the bar, and a little lighter on the top rows
+        private static string Gradient(int column, int row)
+        {
+            var color = HalfBlocks.Mix(TitleStart, TitleEnd, column / (double)(TitleColumns - 1));
+            return HalfBlocks.Mix(color, "ffffff", (GlyphHeight - 1 - row) * 0.05);
         }
 
         private static string Bar(int percent, int barLength, bool leadBright)
