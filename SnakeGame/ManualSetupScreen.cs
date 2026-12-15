@@ -229,18 +229,22 @@ namespace SnakeGame
                 Speed.Medium => "Medium: a fair pace.",
                 _ => "Fast: for steady hands.",
             };
-            WriteCentered(top + BoxHeight - 3, $"{settings.BoardWidth} × {settings.BoardHeight}, {speed}, {board} board", BROWN);
-            WriteCentered(top + BoxHeight - 2, hint, GREY);
+
+            // The text sits on the dark soil of the scene, so it reads the same in every one of them
+            var soil = Backdrop.Soil(settings);
+            WriteCentered(top + BoxHeight - 4, string.Empty, GREY, soil);
+            WriteCentered(top + BoxHeight - 3, $"{settings.BoardWidth} × {settings.BoardHeight}, {speed}, {board} board", BROWN, soil);
+            WriteCentered(top + BoxHeight - 2, hint, GREY, soil);
         }
 
         // The board takes the preview box without its borders, the two text lines and a blank one
         private void DrawBoard() => preview.Draw(PreviewLeft + 1, top + 1, previewWidth - 2, BoxHeight - 5, settings);
 
-        private void WriteCentered(int row, string text, string color)
+        private void WriteCentered(int row, string text, string color, string background)
         {
             var inner = previewWidth - 2;
             var line = (new string(' ', (inner - text.Length) / 2) + text).PadRight(inner);
-            Write(PreviewLeft + 1, row, Text(line, color));
+            Write(PreviewLeft + 1, row, line.Pastel(color).PastelBg(background));
         }
 
         private static void DrawBox(int x, int y, int width, int height, string border, string background)

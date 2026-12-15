@@ -21,6 +21,10 @@ namespace SnakeGame
         private readonly GameSettings settings;
         private readonly Random random = new Random();
         private Game game;
+        private Backdrop backdrop;
+        private (int, int, SnakeColor, BoardStyle) backdropKey;
+        private int originX; // where the board starts inside the backdrop, in pixels
+        private int originY;
 
         internal BoardPreview(GameSettings settings)
         {
@@ -57,14 +61,25 @@ namespace SnakeGame
             }
         }
 
-        /// <summary>Draws the board centered in the given area. The wall color follows the board style.</summary>
+        /// <summary>
+        /// Draws the board centered in the given area, in front of a pixel-art scene. The wall color follows
+        /// the board style, the scene follows the snake color and the board style.
+        /// </summary>
         internal void Draw(int left, int top, int width, int height, GameSettings colors)
         {
+            var key = (width, height, colors.SnakeColor, colors.BoardColor);
+            if (backdrop == null || backdropKey != key)
+            {
+                backdrop = new Backdrop(width, height * 2, colors.SnakeColor, colors.BoardColor);
+                backdropKey = key;
+            }
+
             var columns = game.Width + 2;
             var boardRows = (game.Height + 3) / 2; // walls included, rounded up
             var marginLeft = (width - columns) / 2;
             var marginTop = Math.Max(0, (height - boardRows) / 2);
-            var blank = new string(' ', width).PastelBg(BACKGROUND_GREEN);
+            originX = marginLeft;
+            originY = marginTop * 2;
 
             // Every row of the area is written, so nothing is left over when the board shrinks
             for (var row = 0; row < height; row++)
@@ -77,16 +92,16 @@ namespace SnakeGame
                 var boardRow = row - marginTop;
                 if (boardRow < 0 || boardRow >= boardRows)
                 {
-                    Console.Write(blank);
+                    Console.Write(backdrop.Row(row, 0, width));
                     continue;
                 }
 
-                var line = new StringBuilder(new string(' ', marginLeft).PastelBg(BACKGROUND_GREEN));
+                var line = new StringBuilder(backdrop.Row(row, 0, marginLeft));
                 for (var x = 0; x < columns; x++)
                 {
                     line.Append(Cell(x, boardRow, colors));
                 }
-                line.Append(new string(' ', width - marginLeft - columns).PastelBg(BACKGROUND_GREEN));
+                line.Append(backdrop.Row(row, marginLeft + columns, width));
                 Console.Write(line.ToString());
             }
         }
@@ -104,7 +119,7 @@ namespace SnakeGame
         {
             if (y > game.Height + 1)
             {
-                return BACKGROUND_GREEN; // below the bottom wall
+                return backdrop.At(originX + x, originY + y); // below the bottom wall, the scene shows
             }
             if (x == 0 || y == 0 || x == game.Width + 1 || y == game.Height + 1)
             {
