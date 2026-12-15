@@ -8,6 +8,9 @@ namespace SnakeGame.Core;
 /// <summary>What the model picked, plus the tokens it took. Token counts are 0 when the response has none.</summary>
 public sealed record OpenRouterResult(GameSettings Settings, int PromptTokens, int OutputTokens, int ThoughtTokens);
 
+/// <summary>What the model said in the setup chat, plus the tokens it took. Token counts are 0 when the response has none.</summary>
+public sealed record OpenRouterChatResult(ChatReply Reply, int PromptTokens, int OutputTokens, int ThoughtTokens);
+
 /// <summary>Asks a model on OpenRouter to turn a plain-language description into <see cref="GameSettings"/>.</summary>
 public sealed class OpenRouterClient
 {
@@ -105,11 +108,17 @@ public sealed class OpenRouterClient
     /// Answers the last message of a setup chat. <paramref name="history"/> holds the whole chat so far and ends with the player.
     /// Throws like <see cref="GetSettingsAsync"/>, and also when the answer has no reply to show.
     /// </summary>
-    public async Task<ChatReply> ChatAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default)
+    public async Task<ChatReply> ChatAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default) =>
+        (await ChatWithUsageAsync(history, cancellationToken)).Reply;
+
+    /// <summary>Same as <see cref="ChatAsync"/>, and also reports the tokens used.</summary>
+    public async Task<OpenRouterChatResult> ChatWithUsageAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default)
     {
         var messages = history.Select(turn => Message(turn.FromPlayer ? "user" : "assistant", turn.Text)).ToArray();
         var body = await PostAsync(Payload(ChatInstructions, messages, "setup_chat_reply", ChatSchema), cancellationToken);
-        return ChatReply.Parse(ReadText(body));
+        var reply = ChatReply.Parse(ReadText(body));
+        var (prompt, output, thoughts) = ReadUsage(body);
+        return new OpenRouterChatResult(reply, prompt, output, thoughts);
     }
 
     // Retries timeouts, dropped connections, 408, 429 and 5xx. Other errors (bad key, bad request) fail at once.
@@ -203,29 +212,30 @@ public sealed class OpenRouterClient
         }
     }
 
-    // Usage is optional: a response without it still counts as an answer.
-    // completion_tokens already includes the reasoning tokens, so they are split out to be priced like the output.
     private static OpenRouterResult ReadResult(string json)
     {
         var text = ReadText(json);
+        var (prompt, output, thoughts) = ReadUsage(json);
+        return new OpenRouterResult(GameSettings.Parse(text), prompt, output, thoughts);
+    }
+
+    // Usage is optional: a response without it still counts as an answer.
+    // completion_tokens already includes the reasoning tokens, so they are split out to be priced like the output.
+    private static (int Prompt, int Output, int Thoughts) ReadUsage(string json)
+    {
         using var body = JsonDocument.Parse(json);
-        var root = body.RootElement;
 
         int Count(JsonElement from, string name) =>
             from.ValueKind == JsonValueKind.Object && from.TryGetProperty(name, out var count) && count.ValueKind == JsonValueKind.Number
                 ? count.GetInt32()
                 : 0;
 
-        var usage = root.TryGetProperty("usage", out var u) ? u : default;
+        var usage = body.RootElement.TryGetProperty("usage", out var u) ? u : default;
         var thoughts = usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty("completion_tokens_details", out var details)
             ? Count(details, "reasoning_tokens")
             : 0;
 
-        return new OpenRouterResult(
-            GameSettings.Parse(text),
-            Count(usage, "prompt_tokens"),
-            Math.Max(0, Count(usage, "completion_tokens") - thoughts),
-            thoughts);
+        return (Count(usage, "prompt_tokens"), Math.Max(0, Count(usage, "completion_tokens") - thoughts), thoughts);
     }
 
     private static object Number(Limits limits) => new { type = "integer", minimum = limits.Min, maximum = limits.Max };

@@ -34,13 +34,26 @@ internal static class Runner
     /// Asks every case <paramref name="runs"/> times in a row before moving on to the next case.
     /// The client must have retries off, so that each call is exactly one request against the quota.
     /// </summary>
-    public static async Task<ModelRun> RunAsync(
+    public static Task<ModelRun> RunAsync(
         string model,
         OpenRouterClient client,
         IReadOnlyList<EvalCase> cases,
         int runs,
         TextWriter log,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        RunAllAsync(model, cases, runs, log, cancellationToken, (c, run, token) => AskAsync(model, client, c, run, token));
+
+    /// <summary>
+    /// The loop behind every eval: each case <paramref name="runs"/> times in a row, until <paramref name="ask"/> says to stop.
+    /// <paramref name="ask"/> returns what it saw and, when asking more would be pointless, why to stop.
+    /// </summary>
+    internal static async Task<ModelRun> RunAllAsync<TCase>(
+        string model,
+        IReadOnlyList<TCase> cases,
+        int runs,
+        TextWriter log,
+        CancellationToken cancellationToken,
+        Func<TCase, int, CancellationToken, Task<(Observation Observation, string? Stop)>> ask)
     {
         var observations = new List<Observation>();
         var total = cases.Count * runs;
@@ -52,7 +65,7 @@ internal static class Runner
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var (observation, stop) = await AskAsync(model, client, cases[i / runs], run, cancellationToken);
+                var (observation, stop) = await ask(cases[i / runs], run, cancellationToken);
 
                 observations.Add(observation);
                 log.WriteLine(Line(model, observations.Count, total, run, observation));
@@ -81,28 +94,31 @@ internal static class Runner
         }
         catch (HttpRequestException e)
         {
-            // A used-up quota or credit balance, a rejected key or an unknown model fail every case alike, so asking more would only waste quota
-            var stop = e.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound
-                ? $"HTTP {(int)e.StatusCode}: the quota or credits are used up, the key was rejected or the model does not exist"
-                : null;
-
-            return (Failed(model, c, run, started, e.StatusCode is null ? $"network: {e.Message}" : e.Message), stop);
+            return (Failed(model, c.Id, run, started, NetworkError(e)), StopReason(e));
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (Failed(model, c, run, started, "timed out"), null);
+            return (Failed(model, c.Id, run, started, "timed out"), null);
         }
         catch (InvalidOperationException e)
         {
             // The model answered without usable text, for example when it blocked the prompt
-            return (Failed(model, c, run, started, e.Message), null);
+            return (Failed(model, c.Id, run, started, e.Message), null);
         }
     }
 
-    private static Observation Failed(string model, EvalCase c, int run, long started, string error) =>
-        new(model, c.Id, run, Elapsed(started), 0, 0, 0, null, [], error);
+    /// <summary>A used-up quota or credit balance, a rejected key or an unknown model fail every case alike, so asking more would only waste quota.</summary>
+    internal static string? StopReason(HttpRequestException e) =>
+        e.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.PaymentRequired or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound
+            ? $"HTTP {(int)e.StatusCode}: the quota or credits are used up, the key was rejected or the model does not exist"
+            : null;
 
-    private static double Elapsed(long started) => Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    internal static string NetworkError(HttpRequestException e) => e.StatusCode is null ? $"network: {e.Message}" : e.Message;
+
+    internal static Observation Failed(string model, string caseId, int run, long started, string error) =>
+        new(model, caseId, run, Elapsed(started), 0, 0, 0, null, [], error);
+
+    internal static double Elapsed(long started) => Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
     private static string Line(string model, int done, int total, int run, Observation o)
     {

@@ -10,21 +10,26 @@ internal static class Program
     private const string Usage = """
         Scores how well models on OpenRouter turn plain-language descriptions into game settings.
 
-          dotnet run --project evals -- [--models a,b] [--runs N]       (from the repository root)
-          $env:OPENROUTER_API_KEY = "your-key"                          (PowerShell)
+          dotnet run --project evals -- [--chat] [--models a,b] [--runs N]   (from the repository root)
+          $env:OPENROUTER_API_KEY = "your-key"                               (PowerShell)
 
+          --chat         play the scripted setup chats in chat-cases.json, as the game does, instead of
+                         the one-shot descriptions in cases.json
           --models a,b   OpenRouter model ids to compare, such as google/gemini-2.5-flash-lite.
                          Default: the list in models.json, which also holds the prices behind the cost column
           --runs N       times each case is asked per model. Default 1
 
-        Every case is one request per run, and retries are off. Mind the rate limits yourself.
-        One report per model is printed and saved in evals/results/<model>/.
+        One-shot: every case is one request per run. With --chat every case is one whole chat per run, and
+        every turn of it is a request, so the "requests" in the report are chats. Retries are off.
+        Mind the rate limits yourself.
+        One report per model is printed and saved in evals/results/<model>/ (evals/results/chat/<model>/ with --chat).
         """;
 
     private static async Task<int> Main(string[] args)
     {
         string[]? models = null;
         var runs = 1;
+        var chat = false;
         var i = 0;
         string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value.");
 
@@ -44,6 +49,9 @@ internal static class Program
                         }
 
                         break;
+                    case "--chat":
+                        chat = true;
+                        break;
                     case "-h" or "--help":
                         Console.WriteLine(Usage);
                         return 0;
@@ -52,7 +60,7 @@ internal static class Program
                 }
             }
 
-            return await RunAsync(models, runs);
+            return await RunAsync(models, runs, chat);
         }
         catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or JsonException)
         {
@@ -61,11 +69,13 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunAsync(string[]? models, int runs)
+    private static async Task<int> RunAsync(string[]? models, int runs, bool chat)
     {
         Console.OutputEncoding = Encoding.UTF8;
 
-        var cases = EvalDataset.Load(Path.Combine("evals", "cases.json"));
+        // The chats and the one-shot descriptions go through the same stats and report, which only need a case's id and category
+        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "chat-cases.json")) : null;
+        var cases = chats?.Select(c => c.ToEvalCase()).ToList() ?? EvalDataset.Load(Path.Combine("evals", "cases.json"));
         var prices = LoadModels(Path.Combine("evals", "models.json"));
         models ??= prices.Keys.ToArray();
 
@@ -83,7 +93,10 @@ internal static class Program
             Console.Error.WriteLine("Stopping after the request in flight. The report will cover what was asked so far.");
         };
 
-        Console.Error.WriteLine($"{cases.Count} cases x {runs} run(s) = {cases.Count * runs} requests per model, {models.Length} model(s).");
+        var requests = chats is null ? cases.Count * runs : chats.Sum(c => c.Turns.Length) * runs;
+        Console.Error.WriteLine(chats is null
+            ? $"{cases.Count} cases x {runs} run(s) = {requests} requests per model, {models.Length} model(s)."
+            : $"{cases.Count} chats x {runs} run(s) = {requests} requests (one per turn) per model, {models.Length} model(s).");
 
         var startedAt = DateTimeOffset.UtcNow;
         var modelRuns = new List<ModelRun>();
@@ -91,7 +104,9 @@ internal static class Program
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             var client = new OpenRouterClient(http, key, model, attempts: 1);
-            var run = await Runner.RunAsync(model, client, cases, runs, Console.Error, cancellation.Token);
+            var run = chats is null
+                ? await Runner.RunAsync(model, client, cases, runs, Console.Error, cancellation.Token)
+                : await ChatRunner.RunAsync(model, client, chats, runs, Console.Error, cancellation.Token);
             modelRuns.Add(run with { Price = prices.GetValueOrDefault(model) });
 
             if (cancellation.IsCancellationRequested)
@@ -100,7 +115,7 @@ internal static class Program
             }
         }
 
-        var outDir = Path.Combine("evals", "results");
+        var outDir = chat ? Path.Combine("evals", "results", "chat") : Path.Combine("evals", "results");
         var stamp = startedAt.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         foreach (var modelRun in modelRuns)
         {
