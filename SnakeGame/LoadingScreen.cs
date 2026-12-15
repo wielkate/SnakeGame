@@ -9,7 +9,10 @@ using static SnakeGame.Colors;
 
 namespace SnakeGame
 {
-    /// <summary>A shimmering LOADING title above a gradient progress bar with a stage line, a fact and a phone below.</summary>
+    /// <summary>
+    /// A shimmering gradient LOADING title above a gradient progress bar with a stage line and a fact,
+    /// and a green LCD screen with a classic snake that plays by itself under them.
+    /// </summary>
     internal static class LoadingScreen
     {
         private const string Word = "LOADING";
@@ -17,6 +20,7 @@ namespace SnakeGame
         private const int GlyphHeight = 5;
         private const int FrameMilliseconds = 40;
         private const int BlinkFrames = 6;
+        private const int SnakeEveryFrames = 4;
 
         private static readonly string[] Stages =
         {
@@ -24,20 +28,6 @@ namespace SnakeGame
             "Spawning fruit",
             "Laying obstacles",
             "Tuning speed"
-        };
-
-        private static readonly string[] Phone =
-        {
-            ".-----------.",
-            "|  .-----.  |",
-            "|  |NOKIA|  |",
-            "|  |     |  |",
-            "|  `-----'  |",
-            "| [1][2][3] |",
-            "| [4][5][6] |",
-            "| [7][8][9] |",
-            "| [*][0][#] |",
-            "`-----------'"
         };
 
         private static readonly int TitleColumns = Word.Length * (GlyphWidth + 1) - 1;
@@ -64,28 +54,32 @@ namespace SnakeGame
             var titleWidth = TitleColumns * pixelWidth;
             var showTitle = titleWidth <= width;
             var barLength = Math.Max(1, Math.Min(titleWidth, width - 12));
-            var top = Math.Max(0, (Console.WindowHeight - 25) / 2);
-            var barRow = top + GlyphHeight + 2;
             var titleLeft = Math.Max(0, (width - titleWidth) / 2);
             var barLeft = Math.Max(0, (width - (barLength + 5)) / 2); // 5 is " 100%"
 
             var stageWidth = Stages.Max(stage => stage.Length);
             var factWidth = Math.Max(20, Math.Min(width - 4, barLength + 10));
+            var factLines = new[] { "Did you know?" }.Concat(Wrap(fact, factWidth)).ToList();
+
+            // The title, the bar with its stage and the fact, and the game screen under them if the window has room
+            var textHeight = GlyphHeight + 2 + 3 + factLines.Count;
+            var showScreen = width > SnakeScreen.Columns && Console.WindowHeight > textHeight + 1 + SnakeScreen.Rows;
+            var top = Math.Max(0, (Console.WindowHeight - textHeight - (showScreen ? 1 + SnakeScreen.Rows : 0)) / 2);
+            var barRow = top + GlyphHeight + 2;
             var factRow = barRow + 3;
-            foreach (var line in new[] { "Did you know?" }.Concat(Wrap(fact, factWidth)))
+            foreach (var line in factLines)
             {
                 WriteCentered(line, factRow++, GREEN, width);
             }
 
-            factRow++; // empty line above the phone
-            foreach (var line in Phone)
-            {
-                WriteCentered(line, factRow++, BROWN, width);
-            }
+            var screen = showScreen ? new SnakeScreen() : null;
+            var screenTop = factRow + 2; // empty lines above the screen
+            var screenLeft = (width - SnakeScreen.Columns) / 2;
 
             for (var percent = 0; percent <= 100; percent++)
             {
                 var seconds = percent * FrameMilliseconds / 1000.0;
+                var blink = percent / BlinkFrames % 2 == 0;
                 if (showTitle)
                 {
                     for (var row = 0; row < GlyphHeight; row++)
@@ -95,9 +89,17 @@ namespace SnakeGame
                     }
                 }
                 Console.SetCursorPosition(barLeft, barRow);
-                Console.Write(Bar(percent, barLength, percent / BlinkFrames % 2 == 0));
+                Console.Write(Bar(percent, barLength, blink));
                 Console.SetCursorPosition(barLeft, barRow + 1);
                 Console.Write(Stages[Math.Min(Stages.Length - 1, percent / 25)].PadRight(stageWidth).Pastel(BROWN).PastelBg(BACKGROUND_GREEN));
+                if (screen != null)
+                {
+                    if (percent % SnakeEveryFrames == 0)
+                    {
+                        screen.Step();
+                    }
+                    screen.Draw(screenLeft, screenTop, blink);
+                }
                 Thread.Sleep(FrameMilliseconds);
             }
         }
