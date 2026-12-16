@@ -16,6 +16,7 @@ namespace SnakeGame
         private const int MaxLength = 300;
         private const int LabelWidth = 8;
         private const int PollMilliseconds = 100;
+        private const int LaunchDelayMilliseconds = 1500;
         private const string Greeting = "Hey there! What's on your mind?";
 
         private static readonly string[] FruitColors = { YELLOW, BLUE, RED, ORANGE, LILAC, LIME };
@@ -57,7 +58,7 @@ namespace SnakeGame
 
         internal int SettledCount => draft.SettledCount;
 
-        private bool Ready => draft.SettledCount == SettingsDraft.TopicCount;
+        internal bool Ready => draft.SettledCount == SettingsDraft.TopicCount;
 
         /// <summary>Returns the settings to play with, or null when the player goes back to the menu.</summary>
         internal static async Task<GameSettings> TabAsync()
@@ -118,9 +119,17 @@ namespace SnakeGame
                         selectSound.PlaySync();
                         return Outcome.Play;
                     case ConsoleKey.Enter when message.Trim().Length > 0:
+                        var wasReady = Ready;
                         if (!await Send())
                         {
                             return Outcome.Leave;
+                        }
+                        if (Ready && !wasReady)
+                        {
+                            // Everything is settled: let the answer be read, then start
+                            await Task.Delay(LaunchDelayMilliseconds);
+                            selectSound.PlaySync();
+                            return Outcome.Play;
                         }
                         break;
                     case ConsoleKey.Enter when Ready:

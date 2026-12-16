@@ -13,6 +13,7 @@ namespace SnakeGame
     {
         private const int Gap = 2;
         private const int FooterRows = 2; // a blank line and the key hints
+        private const int HeaderRows = 2; // the title and a blank line
         private const int RowHeight = 3;
         private const int PollMilliseconds = 10;
 
@@ -35,7 +36,7 @@ namespace SnakeGame
             listWidth = roomy ? 44 : 36;
             previewWidth = roomy ? 54 : 42;
             left = Math.Max(0, (Console.WindowWidth - ScreenWidth) / 2);
-            top = Math.Max(0, (Console.WindowHeight - BoxHeight - FooterRows) / 2);
+            top = Math.Max(0, (Console.WindowHeight - HeaderRows - BoxHeight - FooterRows) / 2) + HeaderRows;
         }
 
         private static int BoxHeight => (rows.Length * RowHeight) + 1; // one blank line between the groups
@@ -145,6 +146,7 @@ namespace SnakeGame
         /// <summary>Draws everything that never changes.</summary>
         private void DrawFrame()
         {
+            Write(left, top - HeaderRows, Text("SNAKE", RAIN_HEAD) + Text("  Manual setup", BROWN));
             DrawBox(PreviewLeft, top, previewWidth, BoxHeight, PLATE_BORDER, BACKGROUND_GREEN);
 
             Write(left, top + BoxHeight + 1,

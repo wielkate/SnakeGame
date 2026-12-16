@@ -35,6 +35,7 @@ namespace SnakeGame
         private readonly int prerollBytes = (int)(OpenRouterAudioClient.PcmSampleRate * 2 * PrerollSeconds);
 
         private volatile Phase phase = Phase.Listening;
+        private volatile bool launch; // the last answer settled the last topic
         private CancellationTokenSource turn;
         private Task turnTask = Task.CompletedTask;
         private long speechStart;
@@ -65,6 +66,7 @@ namespace SnakeGame
             }
 
             phase = Phase.Listening;
+            launch = false;
             detector.Reset();
             amplitude = 0;
             drawn = null;
@@ -94,6 +96,12 @@ namespace SnakeGame
 
                     var seconds = clock.Elapsed.TotalSeconds;
                     Listen(seconds);
+                    if (launch && phase == Phase.Listening)
+                    {
+                        // The answer has been read aloud, so the game can start
+                        selectSound.PlaySync();
+                        return Outcome.Play;
+                    }
                     Draw(seconds);
                     await Task.Delay(FrameMilliseconds);
                 }
@@ -180,6 +188,7 @@ namespace SnakeGame
                 return;
             }
 
+            var wasReady = tab.Ready;
             var reply = await tab.Ask(heard.Length > MaxLength ? heard.Substring(0, MaxLength) : heard,
                 " Say it again or press Tab to play.", cancellationToken);
             if (reply == null)
@@ -187,6 +196,7 @@ namespace SnakeGame
                 return;
             }
 
+            launch = tab.Ready && !wasReady;
             phase = Phase.Speaking;
             try
             {
