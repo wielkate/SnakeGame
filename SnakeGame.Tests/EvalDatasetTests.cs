@@ -7,7 +7,7 @@ namespace SnakeGame.Tests;
 public class EvalDatasetTests
 {
     // The file that ships with the evals, copied next to the test assembly by the project reference
-    private static IReadOnlyList<EvalCase> Shipped => EvalDataset.Load(Path.Combine(AppContext.BaseDirectory, "cases.json"));
+    private static IReadOnlyList<EvalCase> Shipped => EvalDataset.Load(Path.Combine(AppContext.BaseDirectory, "Call", "cases.json"));
 
     internal static EvalCase Case(string json) =>
         JsonSerializer.Deserialize<EvalCase>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
