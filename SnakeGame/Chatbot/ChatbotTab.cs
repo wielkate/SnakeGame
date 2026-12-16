@@ -181,10 +181,16 @@ namespace SnakeGame
             {
                 var reply = await AI.Chat(history, draft, cancellationToken);
                 history.Add(new ChatTurn(false, reply.Raw));
-                AddLine(false, reply.Text, WHITE);
                 draft = draft.Merge(reply.Settings);
+                var text = reply.Text;
+                if (!Ready && ClaimsReady(text))
+                {
+                    // The model is wrong about being done: the game knows what is still open
+                    text = $"Not quite done yet. Still open: {string.Join(", ", draft.OpenTopics())}.";
+                }
+                AddLine(false, text, WHITE);
                 pickSound.Play();
-                return reply.Text;
+                return text;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -200,6 +206,9 @@ namespace SnakeGame
                 return null;
             }
         }
+
+        private static bool ClaimsReady(string text) =>
+            System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(ready|everything('s| is) set|all set|good to go)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         internal void AddLine(bool fromPlayer, string text, string color)
         {

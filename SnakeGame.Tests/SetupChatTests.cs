@@ -69,6 +69,16 @@ public class SetupChatTests
     }
 
     [Fact]
+    public void Settings_written_into_the_reply_are_used_and_cut_out()
+    {
+        var reply = ChatReply.Parse("""{ "reply": "You'll get 9 fruits and zero obstacles! (fruitsNumber: 9, obstaclesNumber: 0) Pick a board." }""");
+
+        Assert.Equal(9, reply.Settings.FruitsNumber);
+        Assert.Equal(0, reply.Settings.ObstaclesNumber);
+        Assert.Equal("You'll get 9 fruits and zero obstacles! Pick a board.", reply.Text);
+    }
+
+    [Fact]
     public void Later_answers_change_only_what_they_mention()
     {
         var first = ChatReply.Parse("""{ "reply": "ok", "speed": "Slow", "obstaclesNumber": 0 }""").Settings;

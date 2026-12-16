@@ -59,8 +59,10 @@ public sealed class OpenRouterClient
         $"The smallest board is {GameSettings.HeightRange.Min} by {GameSettings.WidthRange.Min}. When the player asks for more or less, " +
         "give the nearest number the game accepts, in your answer and in your reply, and never name a size or number outside these ranges. " +
         "Zero is an answer too: when the player wants no obstacles, put obstaclesNumber 0 in your answer. " +
-        "A setting is set only when it is in your answer or in the list the game gives you below: never say in your reply that something is set, " +
-        "or name its value, unless you put it in your answer in this very turn. " +
+        "Settings go only into the JSON fields (speed, snakeColor, boardColor, boardHeight, boardWidth, fruitsNumber, obstaclesNumber), never into the reply text: " +
+        "the reply is read aloud, so it never contains field names, brackets or code. " +
+        "A setting is set only when its field is in your answer or in the list the game gives you below: never say that something is set " +
+        "unless you filled its field in this very turn or it is in that list. " +
         "In reply, confirm briefly and ask about at most two topics that are still open. " +
         "Say the game is ready only when nothing is left open after this answer. " +
         "Reply in plain text of at most two short sentences. Stick to setting up the game.";
