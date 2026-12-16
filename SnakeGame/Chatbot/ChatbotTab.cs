@@ -71,14 +71,13 @@ namespace SnakeGame
             return settings;
         }
 
-        /// <summary>Typing and voice are two screens. A tap on Shift switches between them.</summary>
+        /// <summary>Typing and voice are two screens. F2 switches between them.</summary>
         private async Task<GameSettings> Run()
         {
-            var shift = new ShiftKey();
             var voiceMode = false;
             while (true)
             {
-                var outcome = voiceMode ? await voiceScreen.Run(shift) : await TypeMessages(shift);
+                var outcome = voiceMode ? await voiceScreen.Run() : await TypeMessages();
                 if (outcome == Outcome.Leave)
                 {
                     return null;
@@ -91,7 +90,7 @@ namespace SnakeGame
             }
         }
 
-        private async Task<Outcome> TypeMessages(ShiftKey shift)
+        private async Task<Outcome> TypeMessages()
         {
             DrawHeader();
             DrawChat();
@@ -101,20 +100,17 @@ namespace SnakeGame
             {
                 if (!Console.KeyAvailable)
                 {
-                    if (shift.Tapped())
-                    {
-                        return Outcome.Switch;
-                    }
                     await Task.Delay(PollMilliseconds / 4);
                     continue;
                 }
 
                 var key = Console.ReadKey(true);
-                shift.Observe(key);
                 switch (key.Key)
                 {
                     case ConsoleKey.Escape:
                         return Outcome.Leave;
+                    case ConsoleKey.F2:
+                        return Outcome.Switch;
                     case ConsoleKey.Tab:
                         selectSound.PlaySync();
                         return Outcome.Play;
@@ -373,7 +369,7 @@ namespace SnakeGame
             Write(left, InputTop + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
 
             var enter = message.Trim().Length == 0 && Ready ? "play" : "send";
-            DrawHints(("Enter", enter), ("Shift", "voice"), ("Tab", "defaults"), ("Esc", "back"));
+            DrawHints(("Enter", enter), ("F2", "voice"), ("Tab", "defaults"), ("Esc", "back"));
         }
 
         /// <summary>The keys that work on this screen, under the input box.</summary>

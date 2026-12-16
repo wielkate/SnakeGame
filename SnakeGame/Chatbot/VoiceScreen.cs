@@ -52,7 +52,7 @@ namespace SnakeGame
         private int Space => tab.ChatHeight - 2;
 
         /// <summary>Listens and answers until the player switches screen, starts the game or goes back.</summary>
-        internal async Task<Outcome> Run(ShiftKey shift)
+        internal async Task<Outcome> Run()
         {
             try
             {
@@ -78,7 +78,6 @@ namespace SnakeGame
                     while (Console.KeyAvailable)
                     {
                         var key = Console.ReadKey(true);
-                        shift.Observe(key);
                         if (key.Key == ConsoleKey.Escape)
                         {
                             return Outcome.Leave;
@@ -88,10 +87,10 @@ namespace SnakeGame
                             selectSound.PlaySync();
                             return Outcome.Play;
                         }
-                    }
-                    if (shift.Tapped())
-                    {
-                        return Outcome.Switch;
+                        if (key.Key == ConsoleKey.F2)
+                        {
+                            return Outcome.Switch;
+                        }
                     }
 
                     var seconds = clock.Elapsed.TotalSeconds;
@@ -178,7 +177,7 @@ namespace SnakeGame
             }
             catch (Exception e)
             {
-                tab.AddLine(false, $"Voice failed: {e.Message} Speak again or press Shift to type.", YELLOW);
+                tab.AddLine(false, $"Voice failed: {e.Message} Speak again or press F2 to type.", YELLOW);
                 return;
             }
 
@@ -317,7 +316,7 @@ namespace SnakeGame
             Write(tab.Left, y + 1, Text("│", GREEN) + Field(" ", WHITE) + Field(mark, markColor)
                 + Field(Cut(status, space).PadRight(space), statusColor) + Field(" ", WHITE) + Text("│", GREEN));
             Write(tab.Left, y + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
-            tab.DrawHints(("Shift", "typing"), ("Tab", "defaults"), ("Esc", "back"));
+            tab.DrawHints(("F2", "typing"), ("Tab", "defaults"), ("Esc", "back"));
         }
 
         /// <summary>

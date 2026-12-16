@@ -30,7 +30,7 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 
 - Keyboard-only console gameplay
 - AI setup as a chat that asks about what is still open (the game starts by itself once all six topics are settled), or manual setup (fruits, obstacles, board theme, snake color, speed)
-- Voice in the AI chat: tap Shift to switch between the typing screen and a voice screen. On the voice screen the microphone is always open: speak, pause, and Snake answers aloud while green bars move like a sound recording (a single line while you speak) and only the newest text is shown (OpenRouter free models `fish-audio/transcribe-2-pro:free` and `fish-audio/s3-pro:free`, same `OPENROUTER_API_KEY`; set `ELEVENLABS_API_KEY` to use ElevenLabs instead, with optional `ELEVENLABS_STT_MODEL`, `ELEVENLABS_TTS_MODEL` and `ELEVENLABS_VOICE_ID`)
+- Voice in the AI chat: press F2 to switch between the typing screen and a voice screen. On the voice screen the microphone is always open: speak, pause, and Snake answers aloud while green bars move like a sound recording (a single line while you speak) and only the newest text is shown (OpenRouter free models `fish-audio/transcribe-2-pro:free` and `fish-audio/s3-pro:free`, same `OPENROUTER_API_KEY`; set `ELEVENLABS_API_KEY` to use ElevenLabs instead, with optional `ELEVENLABS_STT_MODEL`, `ELEVENLABS_TTS_MODEL` and `ELEVENLABS_VOICE_ID`)
 - Sound effects, random food and obstacles spawning, and score tracking
 
 ## Tech stack

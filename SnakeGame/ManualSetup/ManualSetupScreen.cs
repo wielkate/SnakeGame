@@ -47,12 +47,17 @@ namespace SnakeGame
 
         internal static GameSettings Show()
         {
-            new ManualSetupScreen().Run();
+            // Tab goes back to the menu without settings
+            if (!new ManualSetupScreen().Run())
+            {
+                return null;
+            }
             selectSound.PlaySync();
             return settings;
         }
 
-        private void Run()
+        /// <summary>True to play with the settings, false to go back to the menu.</summary>
+        private bool Run()
         {
             Console.CursorVisible = false;
             preview = new BoardPreview(settings);
@@ -68,7 +73,11 @@ namespace SnakeGame
                     var key = Console.ReadKey(true).Key;
                     if (key == ConsoleKey.Enter)
                     {
-                        return;
+                        return true;
+                    }
+                    if (key == ConsoleKey.Tab)
+                    {
+                        return false;
                     }
                     HandleKey(key);
                 }
@@ -101,9 +110,6 @@ namespace SnakeGame
                     break;
                 case ConsoleKey.RightArrow:
                     ChangeValue(1);
-                    break;
-                case ConsoleKey.R:
-                    settings = new GameSettings();
                     break;
                 default:
                     return;
@@ -152,7 +158,7 @@ namespace SnakeGame
             Write(left, top + BoxHeight + 1,
                 Text("↑↓", RAIN_HEAD) + Text(" choose   ", GREY) +
                 Text("←→", RAIN_HEAD) + Text(" change   ", GREY) +
-                Text("R", RAIN_HEAD) + Text(" discard   ", GREY) +
+                Text("TAB", RAIN_HEAD) + Text(" menu   ", GREY) +
                 Text("ENTER", RAIN_HEAD) + Text(" play", GREY));
         }
 
