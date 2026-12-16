@@ -30,6 +30,7 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 
 - Keyboard-only console gameplay
 - AI setup as a chat that asks about what is still open, or manual setup (fruits, obstacles, board theme, snake color, speed)
+- Voice in the AI chat: press F2 to open the microphone and F2 again to send what you said; the answer is shown and read aloud (OpenRouter free models `fish-audio/transcribe-2-pro:free` and `fish-audio/s3-pro:free`, same `OPENROUTER_API_KEY`)
 - Sound effects, random food and obstacles spawning, and score tracking
 
 ## Tech stack
