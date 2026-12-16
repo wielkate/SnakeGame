@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace SnakeGame.Core;
 
 /// <summary>Turns speech into text and text into speech with the OpenRouter audio APIs.</summary>
-public sealed class OpenRouterAudioClient
+public sealed class OpenRouterAudioClient : ISpeechService
 {
     public const string DefaultTranscriptionModel = "fish-audio/transcribe-2-pro:free";
     public const string DefaultSpeechModel = "fish-audio/s3-pro:free";

@@ -82,14 +82,32 @@ namespace SnakeGame
             StopListening();
         }
 
-        private static OpenRouterAudioClient Client()
+        /// <summary>ElevenLabs when ELEVENLABS_API_KEY is set, otherwise OpenRouter.</summary>
+        private static ISpeechService Client()
         {
+            var eleven = Environment.GetEnvironmentVariable("ELEVENLABS_API_KEY");
+            if (!string.IsNullOrWhiteSpace(eleven))
+            {
+                return new ElevenLabsClient(
+                    client,
+                    eleven,
+                    Setting("ELEVENLABS_STT_MODEL", ElevenLabsClient.DefaultTranscriptionModel),
+                    Setting("ELEVENLABS_TTS_MODEL", ElevenLabsClient.DefaultSpeechModel),
+                    Setting("ELEVENLABS_VOICE_ID", ElevenLabsClient.DefaultVoice));
+            }
+
             var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
             if (string.IsNullOrWhiteSpace(key))
             {
-                throw new InvalidOperationException("OPENROUTER_API_KEY is not set.");
+                throw new InvalidOperationException("Set ELEVENLABS_API_KEY or OPENROUTER_API_KEY for voice.");
             }
             return new OpenRouterAudioClient(client, key);
+        }
+
+        private static string Setting(string name, string fallback)
+        {
+            var value = Environment.GetEnvironmentVariable(name);
+            return string.IsNullOrWhiteSpace(value) ? fallback : value;
         }
     }
 }
