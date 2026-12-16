@@ -17,7 +17,7 @@ namespace SnakeGame
         private const int LabelWidth = 8;
         private const int PollMilliseconds = 100;
         private const int LaunchDelayMilliseconds = 1500;
-        private const string Greeting = "Hey there! What's on your mind?";
+        internal const string Greeting = "Hey there! What's on your mind?";
 
         private static readonly string[] FruitColors = { YELLOW, BLUE, RED, ORANGE, LILAC, LIME };
 
@@ -74,7 +74,7 @@ namespace SnakeGame
         /// <summary>Typing and voice are two screens. F2 switches between them.</summary>
         private async Task<GameSettings> Run()
         {
-            var voiceMode = false;
+            var voiceMode = true; // the chat starts by voice, F2 goes to typing
             while (true)
             {
                 var outcome = voiceMode ? await voiceScreen.Run() : await TypeMessages();
@@ -369,7 +369,7 @@ namespace SnakeGame
             Write(left, InputTop + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
 
             var enter = message.Trim().Length == 0 && Ready ? "play" : "send";
-            DrawHints(("Enter", enter), ("F2", "voice"), ("Tab", "defaults"), ("Esc", "back"));
+            DrawHints(("Enter", enter), ("F2", "voice mode"), ("Tab", "play now"), ("Esc", "back"));
         }
 
         /// <summary>The keys that work on this screen, under the input box.</summary>

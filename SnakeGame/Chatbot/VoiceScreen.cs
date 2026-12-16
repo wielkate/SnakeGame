@@ -39,6 +39,7 @@ namespace SnakeGame
         private CancellationTokenSource turn;
         private Task turnTask = Task.CompletedTask;
         private long speechStart;
+        private bool greeted; // the first line is read aloud once, not on every return to this screen
         private double amplitude;
         private int waveRows = 3;
         private (string Text, int Settled, Phase Phase, int Dots)? drawn;
@@ -70,6 +71,13 @@ namespace SnakeGame
             detector.Reset();
             amplitude = 0;
             drawn = null;
+            if (!greeted && tab.LastLine().Text == Greeting)
+            {
+                greeted = true;
+                phase = Phase.Speaking;
+                turn = new CancellationTokenSource();
+                turnTask = Say(Greeting, turn.Token);
+            }
             var clock = Stopwatch.StartNew();
             try
             {
@@ -197,13 +205,18 @@ namespace SnakeGame
 
             launch = tab.Ready && !wasReady;
             phase = Phase.Speaking;
+            await Say(reply, cancellationToken);
+        }
+
+        /// <summary>Reads the text aloud. It is already on screen, so a failure here is not worth showing.</summary>
+        private async Task Say(string text, CancellationToken cancellationToken)
+        {
             try
             {
-                await voice.Speak(reply, cancellationToken);
+                await voice.Speak(text, cancellationToken);
             }
             catch (Exception)
             {
-                // The answer is already on screen, so a failure here is not worth showing
             }
         }
 
@@ -316,7 +329,7 @@ namespace SnakeGame
             Write(tab.Left, y + 1, Text("│", GREEN) + Field(" ", WHITE) + Field(mark, markColor)
                 + Field(Cut(status, space).PadRight(space), statusColor) + Field(" ", WHITE) + Text("│", GREEN));
             Write(tab.Left, y + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
-            tab.DrawHints(("F2", "typing"), ("Tab", "defaults"), ("Esc", "back"));
+            tab.DrawHints(("F2", "typing mode"), ("Tab", "play now"), ("Esc", "back"));
         }
 
         /// <summary>

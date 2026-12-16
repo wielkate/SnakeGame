@@ -75,7 +75,7 @@ namespace SnakeGame
                     {
                         return true;
                     }
-                    if (key == ConsoleKey.Tab)
+                    if (key == ConsoleKey.Escape)
                     {
                         return false;
                     }
@@ -158,8 +158,8 @@ namespace SnakeGame
             Write(left, top + BoxHeight + 1,
                 Text("↑↓", RAIN_HEAD) + Text(" choose   ", GREY) +
                 Text("←→", RAIN_HEAD) + Text(" change   ", GREY) +
-                Text("TAB", RAIN_HEAD) + Text(" menu   ", GREY) +
-                Text("ENTER", RAIN_HEAD) + Text(" play", GREY));
+                Text("Esc", RAIN_HEAD) + Text(" back   ", GREY) +
+                Text("Enter", RAIN_HEAD) + Text(" play", GREY));
         }
 
         private void DrawRows()
