@@ -67,21 +67,21 @@ $env:OPENROUTER_MODEL = "google/gemini-3.1-flash-lite"   # optional, any OpenRou
 Run from the repository root:
 
 ```powershell
-# Every case once on the models listed in evals/models.json
+# Every case once on the models listed in evals/Shared/models.json
 dotnet run --project evals
 
 # Choose the models, and ask each case 5 times
 dotnet run --project evals --models google/gemini-3.1-flash-lite --runs 5
 ```
 
-Every model gets a report in its own folder: `evals/results/<model>/`, with `/` in the model id written as `_`.
+Every model gets a report in its own folder: `evals/results/call/<model>/`, with `/` in the model id written as `_`.
 
 ### Chat evals
 
-The game's AI setup is a conversation, so a one-shot description does not cover it. `--chat` plays the scripted chats in `evals/chat-cases.json` the way the game does: the whole chat so far goes to the model on every turn, its answers are kept as it wrote them, and what it heard is merged into the settings.
+The game's AI setup is a conversation, so a one-shot description does not cover it. `--chat` plays the scripted chats in `evals/Chat/chat-cases.json` the way the game does: the whole chat so far goes to the model on every turn, its answers are kept as it wrote them, and what it heard is merged into the settings.
 
 ```powershell
-# Every chat once on the models listed in evals/models.json
+# Every chat once on the models listed in evals/Shared/models.json
 dotnet run --project evals --chat
 
 # Choose the models, and play each chat 3 times
@@ -90,7 +90,7 @@ dotnet run --project evals --chat --models google/gemini-3.1-flash-lite --runs 3
 
 A chat passes when, after its last turn:
 
-- the settings meet what the case expects (same syntax as `cases.json`; a topic nobody settled counts as its default),
+- the settings meet what the case expects (same syntax as `evals/Call/cases.json`; a topic nobody settled counts as its default),
 - the number of settled topics is exactly what the case says, which catches a model that fills in what the player never said,
 - every reply is at most two sentences, as the model is told.
 

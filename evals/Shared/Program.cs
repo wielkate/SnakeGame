@@ -22,7 +22,7 @@ internal static class Program
         One-shot: every case is one request per run. With --chat every case is one whole chat per run, and
         every turn of it is a request, so the "requests" in the report are chats. Retries are off.
         Mind the rate limits yourself.
-        One report per model is printed and saved in evals/results/<model>/ (evals/results/chat/<model>/ with --chat).
+        One report per model is printed and saved in evals/results/call/<model>/ (evals/results/chat/<model>/ with --chat).
         """;
 
     private static async Task<int> Main(string[] args)
@@ -74,9 +74,9 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
 
         // The chats and the one-shot descriptions go through the same stats and report, which only need a case's id and category
-        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "chat-cases.json")) : null;
-        var cases = chats?.Select(c => c.ToEvalCase()).ToList() ?? EvalDataset.Load(Path.Combine("evals", "cases.json"));
-        var prices = LoadModels(Path.Combine("evals", "models.json"));
+        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "Chat", "chat-cases.json")) : null;
+        var cases = chats?.Select(c => c.ToEvalCase()).ToList() ?? EvalDataset.Load(Path.Combine("evals", "Call", "cases.json"));
+        var prices = LoadModels(Path.Combine("evals", "Shared", "models.json"));
         models ??= prices.Keys.ToArray();
 
         var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
@@ -115,7 +115,7 @@ internal static class Program
             }
         }
 
-        var outDir = chat ? Path.Combine("evals", "results", "chat") : Path.Combine("evals", "results");
+        var outDir = chat ? Path.Combine("evals", "results", "chat") : Path.Combine("evals", "results", "call");
         var stamp = startedAt.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         foreach (var modelRun in modelRuns)
         {

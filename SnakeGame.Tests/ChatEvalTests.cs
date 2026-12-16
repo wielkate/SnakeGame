@@ -174,7 +174,7 @@ public class ChatEvalTests
     [Fact]
     public void The_shipped_chats_are_valid_and_cover_what_the_chat_evals_exist_for()
     {
-        var shipped = ChatDataset.Load(Path.Combine(AppContext.BaseDirectory, "chat-cases.json"));
+        var shipped = ChatDataset.Load(Path.Combine(AppContext.BaseDirectory, "Chat", "chat-cases.json"));
         var categories = shipped.Select(c => c.Category).ToHashSet();
 
         Assert.True(shipped.Count >= 12);

@@ -203,7 +203,7 @@ public class EvalRunTests
     [Fact]
     public void Every_shipped_model_has_a_price()
     {
-        var models = Program.LoadModels(Path.Combine(AppContext.BaseDirectory, "models.json"));
+        var models = Program.LoadModels(Path.Combine(AppContext.BaseDirectory, "Shared", "models.json"));
 
         Assert.NotEmpty(models);
         Assert.All(models, m => Assert.NotNull(m.Value));
