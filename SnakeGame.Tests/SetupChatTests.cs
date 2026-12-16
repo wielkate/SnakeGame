@@ -38,6 +38,37 @@ public class SetupChatTests
     }
 
     [Fact]
+    public void Tells_the_model_what_is_settled_and_what_is_open()
+    {
+        var draft = new SettingsDraft { Speed = Speed.Fast, SnakeColor = SnakeColor.Violet };
+
+        var text = draft.Describe();
+
+        Assert.Contains("speed Fast", text);
+        Assert.Contains("snake color Violet", text);
+        Assert.Contains("Still open: board style, number of fruits, board size, number of obstacles", text);
+        Assert.Contains("Still open: nothing", new SettingsDraft
+        {
+            Speed = Speed.Slow, SnakeColor = SnakeColor.White, BoardColor = BoardStyle.Dim,
+            FruitsNumber = 1, BoardHeight = 15, ObstaclesNumber = 0,
+        }.Describe());
+    }
+
+    [Fact]
+    public async Task Sends_the_limits_and_the_settled_topics_as_the_instructions()
+    {
+        var handler = new FakeHandler("""{ "reply": "ok" }""");
+        var client = new OpenRouterClient(new HttpClient(handler), "key");
+
+        await client.ChatAsync([new(true, "smallest board")], new SettingsDraft { Speed = Speed.Fast });
+
+        using var body = JsonDocument.Parse(handler.Body);
+        var system = body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString()!;
+        Assert.Contains($"smallest board is {GameSettings.HeightRange.Min} by {GameSettings.WidthRange.Min}", system);
+        Assert.Contains("Settled so far: speed Fast", system);
+    }
+
+    [Fact]
     public void Later_answers_change_only_what_they_mention()
     {
         var first = ChatReply.Parse("""{ "reply": "ok", "speed": "Slow", "obstaclesNumber": 0 }""").Settings;

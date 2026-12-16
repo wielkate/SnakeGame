@@ -39,6 +39,28 @@ public sealed record SettingsDraft
         Speed = newer.Speed ?? Speed,
     };
 
+    /// <summary>
+    /// What is settled and what is still open, in words for the model. The game knows this for sure,
+    /// so the model is told instead of being left to remember (or to guess) it from the chat.
+    /// </summary>
+    public string Describe()
+    {
+        var settled = new List<string>();
+        var open = new List<string>();
+
+        void Topic(bool isSet, string name, string value) => (isSet ? settled : open).Add(isSet ? $"{name} {value}" : name);
+
+        Topic(Speed.HasValue, "speed", $"{Speed}");
+        Topic(SnakeColor.HasValue, "snake color", $"{SnakeColor}");
+        Topic(BoardColor.HasValue, "board style", $"{BoardColor}");
+        Topic(FruitsNumber.HasValue, "number of fruits", $"{FruitsNumber}");
+        Topic(BoardHeight.HasValue || BoardWidth.HasValue, "board size", $"{ToSettings().BoardHeight} high, {ToSettings().BoardWidth} wide");
+        Topic(ObstaclesNumber.HasValue, "number of obstacles", $"{ObstaclesNumber}");
+
+        return $"Settled so far: {(settled.Count == 0 ? "nothing" : string.Join("; ", settled))}. " +
+            $"Still open: {(open.Count == 0 ? "nothing" : string.Join(", ", open))}.";
+    }
+
     /// <summary>Playable settings: open topics get the defaults and numbers are kept in range.</summary>
     public GameSettings ToSettings()
     {

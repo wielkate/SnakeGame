@@ -24,6 +24,7 @@ namespace SnakeGame
         private const double PrerollSeconds = 0.4; // kept from before the first loud moment, so no first word is lost
         private const double MinSpeechSeconds = 0.3;
         private const double Smoothing = 0.3;
+        private const int WordWidth = 9; // the longest word of the microphone indicator, so a shorter one wipes the last
 
         private static readonly int[,] Dots = { { 0x01, 0x02, 0x04, 0x40 }, { 0x08, 0x10, 0x20, 0x80 } }; // braille bits of a 2x4 cell
 
@@ -304,18 +305,18 @@ namespace SnakeGame
             }
         }
 
-        /// <summary>The keys under the box, with a dot after the last one that shows what the microphone is doing.</summary>
+        /// <summary>The keys under the box, with a dot and a word after the last one that show what the microphone is doing.</summary>
         private void DrawIndicator(int dots)
         {
             var used = tab.DrawHints(("F2", "typing mode"), ("Tab", "play now"), ("Esc", "back"));
-            var color = phase switch
+            var (color, word) = phase switch
             {
-                Phase.Hearing => RED,
-                Phase.Thinking => dots % 2 == 1 ? GREY : STONE, // blinks while the AI thinks
-                Phase.Speaking => GREEN,
-                _ => LIME,
+                Phase.Hearing => (RED, "Hearing"),
+                Phase.Thinking => (dots % 2 == 1 ? GREY : STONE, "Thinking"), // blinks while the AI thinks
+                Phase.Speaking => (GREEN, "Speaking"),
+                _ => (LIME, "Listening"),
             };
-            Write(tab.Left + used - 2, tab.InputTop + 4, Text("●", color));
+            Write(tab.Left + used - 2, tab.InputTop + 4, Text("●", color) + Text(" " + word.PadRight(WordWidth), color));
         }
 
         /// <summary>

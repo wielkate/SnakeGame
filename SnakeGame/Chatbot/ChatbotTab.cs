@@ -179,7 +179,7 @@ namespace SnakeGame
             history.Add(new ChatTurn(true, sent));
             try
             {
-                var reply = await AI.Chat(history, cancellationToken);
+                var reply = await AI.Chat(history, draft, cancellationToken);
                 history.Add(new ChatTurn(false, reply.Raw));
                 AddLine(false, reply.Text, WHITE);
                 draft = draft.Merge(reply.Settings);

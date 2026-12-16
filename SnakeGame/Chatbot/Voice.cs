@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using SnakeGame.Core;
 
 namespace SnakeGame
@@ -11,6 +12,10 @@ namespace SnakeGame
     /// <summary>The microphone and the speakers, plus the OpenRouter calls that turn speech into text and back.</summary>
     internal sealed class Voice : IDisposable
     {
+        // Speakers and headsets need a moment to wake up once they are given sound, and the start of the first word is lost
+        // to it. This much silence goes in front of every answer, so the word is not.
+        private static readonly TimeSpan LeadIn = TimeSpan.FromMilliseconds(700);
+
         private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
         private readonly object gate = new object();
@@ -144,7 +149,7 @@ namespace SnakeGame
             using var output = new WaveOutEvent();
             var done = new TaskCompletionSource<bool>();
             output.PlaybackStopped += (_, __) => done.TrySetResult(true);
-            output.Init(reader);
+            output.Init(new SampleToWaveProvider16(new OffsetSampleProvider(reader.ToSampleProvider()) { DelayBy = LeadIn }));
             speaker = output;
             output.Play();
             using (cancellationToken.Register(() => output.Stop()))
