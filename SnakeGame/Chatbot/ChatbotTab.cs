@@ -373,7 +373,8 @@ namespace SnakeGame
         }
 
         /// <summary>The keys that work on this screen, under the input box.</summary>
-        internal void DrawHints(params (string Key, string Action)[] hints)
+        /// <returns>How many columns the hints take, including the space after the last one.</returns>
+        internal int DrawHints(params (string Key, string Action)[] hints)
         {
             var row = string.Empty;
             var used = 0;
@@ -383,6 +384,7 @@ namespace SnakeGame
                 used += key.Length + action.Length + 4;
             }
             Write(left, InputTop + 4, row + Blank(width - used));
+            return used;
         }
 
         internal static IEnumerable<string> Wrap(string text, int width)

@@ -53,6 +53,8 @@ public sealed class OpenRouterClient
         "There are six topics: speed, snake color, board style, number of fruits, board size (height and width) and number of obstacles. " +
         "Put a setting in your answer only when the player has stated or changed it, or asked you to choose it. " +
         "Never fill in a setting the player has not talked about. A square board has equal height and width. " +
+        "Zero is an answer too: when the player wants no obstacles, put obstaclesNumber 0 in your answer, " +
+        "and only say a setting is set when it is in your answer. " +
         "In reply, confirm briefly and ask about at most two topics that are still open. " +
         "When all six are settled, say the game is ready. " +
         "Reply in plain text of at most two short sentences. Stick to setting up the game.";

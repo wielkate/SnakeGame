@@ -50,7 +50,10 @@ namespace SnakeGame
             this.voice = voice;
         }
 
-        private int Space => tab.ChatHeight - 2;
+        // The box takes the place of the message field too, so the keys come right under it
+        private int BoxHeight => tab.ChatHeight + 3;
+
+        private int Space => BoxHeight - 2;
 
         /// <summary>Listens and answers until the player switches screen, starts the game or goes back.</summary>
         internal async Task<Outcome> Run()
@@ -254,7 +257,7 @@ namespace SnakeGame
                 drawn = now;
                 tab.DrawHeader();
                 DrawDetails(last);
-                DrawStatus(dots);
+                DrawIndicator(dots);
             }
             DrawWaves(seconds);
         }
@@ -291,45 +294,26 @@ namespace SnakeGame
             var y = tab.BoxTop;
             Write(tab.Left, y, Text("╭" + new string('─', inner) + "╮", PLATE_BORDER));
             var first = y + 1 + waveRows;
-            for (var i = 0; first + i < y + tab.ChatHeight - 1; i++)
+            for (var i = 0; first + i < y + BoxHeight - 1; i++)
             {
                 var row = i < rows.Count ? rows[i] : Blank(inner);
                 Write(tab.Left, first + i, Text("│", PLATE_BORDER) + row + Text("│", PLATE_BORDER));
             }
-            Write(tab.Left, y + tab.ChatHeight - 1, Text("╰" + new string('─', inner) + "╯", PLATE_BORDER));
+            Write(tab.Left, y + BoxHeight - 1, Text("╰" + new string('─', inner) + "╯", PLATE_BORDER));
         }
 
-        /// <summary>The box where the typing screen has the message field, and the keys.</summary>
-        private void DrawStatus(int dots)
+        /// <summary>The keys under the box, with a dot after the last one that shows what the microphone is doing.</summary>
+        private void DrawIndicator(int dots)
         {
-            var inner = tab.Width - 2;
-            var space = inner - 5;
-            string mark;
-            string markColor;
-            string status;
-            string statusColor;
-            switch (phase)
+            var used = tab.DrawHints(("F2", "typing mode"), ("Tab", "play now"), ("Esc", "back"));
+            var color = phase switch
             {
-                case Phase.Hearing:
-                    (mark, markColor, status, statusColor) = ("● ", RED, "Hearing you...", RED);
-                    break;
-                case Phase.Thinking:
-                    (mark, markColor, status, statusColor) = ("● ", GREY, "Thinking" + new string('.', dots), GREY);
-                    break;
-                case Phase.Speaking:
-                    (mark, markColor, status, statusColor) = ("● ", GREEN, "Snake is speaking", GREEN);
-                    break;
-                default:
-                    (mark, markColor, status, statusColor) = ("● ", LIME, "Listening... just speak", STONE);
-                    break;
-            }
-
-            var y = tab.InputTop;
-            Write(tab.Left, y, Text("╭" + new string('─', inner) + "╮", GREEN));
-            Write(tab.Left, y + 1, Text("│", GREEN) + Field(" ", WHITE) + Field(mark, markColor)
-                + Field(Cut(status, space).PadRight(space), statusColor) + Field(" ", WHITE) + Text("│", GREEN));
-            Write(tab.Left, y + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
-            tab.DrawHints(("F2", "typing mode"), ("Tab", "play now"), ("Esc", "back"));
+                Phase.Hearing => RED,
+                Phase.Thinking => dots % 2 == 1 ? GREY : STONE, // blinks while the AI thinks
+                Phase.Speaking => GREEN,
+                _ => LIME,
+            };
+            Write(tab.Left + used - 2, tab.InputTop + 4, Text("●", color));
         }
 
         /// <summary>
