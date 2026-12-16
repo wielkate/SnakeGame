@@ -16,7 +16,6 @@ namespace SnakeGame
         private const int MaxLength = 300;
         private const int LabelWidth = 8;
         private const int PollMilliseconds = 100;
-        private const int MinVoiceBytes = OpenRouterAudioClient.PcmSampleRate * 2 * 3 / 10; // 0.3 s of 16-bit audio
         private const string Greeting = "Hey there! What's on your mind?";
 
         private static readonly string[] FruitColors = { YELLOW, BLUE, RED, ORANGE, LILAC, LIME };
@@ -30,11 +29,13 @@ namespace SnakeGame
         private readonly List<(bool FromPlayer, string Text, string Color)> lines = new List<(bool, string, string)>();
         private SettingsDraft draft = new SettingsDraft();
         private string message = string.Empty;
+        private readonly object gate = new object(); // the voice screen adds lines from another thread
         private readonly Voice voice = new Voice();
-        private CancellationTokenSource speech; // reading the last answer aloud
+        private readonly VoiceScreen voiceScreen;
 
         private ChatbotTab()
         {
+            voiceScreen = new VoiceScreen(this, voice);
             width = Math.Max(40, Math.Min(84, Console.WindowWidth - 4));
             height = Math.Max(20, Math.Min(28, Console.WindowHeight));
             left = Math.Max(0, (Console.WindowWidth - width) / 2);
@@ -42,9 +43,19 @@ namespace SnakeGame
             lines.Add((false, Greeting, WHITE));
         }
 
-        private int ChatHeight => height - 8; // header, progress, message box and hints take the rest
+        internal enum Outcome { Leave, Play, Switch }
 
-        private int InputTop => top + 3 + ChatHeight;
+        internal int Left => left;
+
+        internal int Width => width;
+
+        internal int BoxTop => top + 3;
+
+        internal int ChatHeight => height - 8; // header, progress, message box and hints take the rest
+
+        internal int InputTop => top + 3 + ChatHeight;
+
+        internal int SettledCount => draft.SettledCount;
 
         private bool Ready => draft.SettledCount == SettingsDraft.TopicCount;
 
@@ -59,7 +70,27 @@ namespace SnakeGame
             return settings;
         }
 
+        /// <summary>Typing and voice are two screens. A tap on Shift switches between them.</summary>
         private async Task<GameSettings> Run()
+        {
+            var shift = new ShiftKey();
+            var voiceMode = false;
+            while (true)
+            {
+                var outcome = voiceMode ? await voiceScreen.Run(shift) : await TypeMessages(shift);
+                if (outcome == Outcome.Leave)
+                {
+                    return null;
+                }
+                if (outcome == Outcome.Play)
+                {
+                    return draft.ToSettings();
+                }
+                voiceMode = !voiceMode;
+            }
+        }
+
+        private async Task<Outcome> TypeMessages(ShiftKey shift)
         {
             DrawHeader();
             DrawChat();
@@ -67,29 +98,34 @@ namespace SnakeGame
 
             while (true)
             {
+                if (!Console.KeyAvailable)
+                {
+                    if (shift.Tapped())
+                    {
+                        return Outcome.Switch;
+                    }
+                    await Task.Delay(PollMilliseconds / 4);
+                    continue;
+                }
+
                 var key = Console.ReadKey(true);
+                shift.Observe(key);
                 switch (key.Key)
                 {
                     case ConsoleKey.Escape:
-                        return null;
-                    case ConsoleKey.F2:
-                        if (!await ToggleMicrophone())
-                        {
-                            return null;
-                        }
-                        break;
+                        return Outcome.Leave;
                     case ConsoleKey.Tab:
                         selectSound.PlaySync();
-                        return draft.ToSettings();
+                        return Outcome.Play;
                     case ConsoleKey.Enter when message.Trim().Length > 0:
                         if (!await Send())
                         {
-                            return null;
+                            return Outcome.Leave;
                         }
                         break;
                     case ConsoleKey.Enter when Ready:
                         selectSound.PlaySync();
-                        return draft.ToSettings();
+                        return Outcome.Play;
                     case ConsoleKey.Backspace when message.Length > 0:
                         message = message.Remove(message.Length - 1);
                         break;
@@ -104,46 +140,85 @@ namespace SnakeGame
             }
         }
 
-        /// <summary>Sends the message and shows the answer. False when the player left while waiting.</summary>
-        private async Task<bool> Send(bool spoken = false)
+        /// <summary>Sends the typed message and shows the answer. False when the player left while waiting.</summary>
+        private async Task<bool> Send()
         {
             var sent = message.Trim();
             message = string.Empty;
-            lines.Add((true, sent, WHITE));
-            history.Add(new ChatTurn(true, sent));
             DrawInput();
 
             using var cancellation = new CancellationTokenSource();
-            try
+            var reply = Ask(sent, " Press Enter to retry or Tab to play.", cancellation.Token);
+            DrawChat();
+            if (!await Wait(reply, cancellation, "thinking"))
             {
-                var request = AI.Chat(history, cancellation.Token);
-                if (!await Wait(request, cancellation, "thinking"))
-                {
-                    return false;
-                }
-
-                var reply = await request;
-                history.Add(new ChatTurn(false, reply.Raw));
-                lines.Add((false, reply.Text, WHITE));
-                draft = draft.Merge(reply.Settings);
-                pickSound.Play();
-                if (spoken)
-                {
-                    speech = new CancellationTokenSource();
-                    _ = SpeakQuietly(reply.Text, speech.Token);
-                }
-            }
-            catch (Exception e)
-            {
-                // The game stays playable without the AI: say why, and keep the message for another try
-                history.RemoveAt(history.Count - 1);
-                lines.Add((false, $"AI setup failed: {e.Message} Press Enter to retry or Tab to play.", YELLOW));
-                message = sent;
+                return false;
             }
 
+            if (await reply == null)
+            {
+                message = sent; // keep it for another try
+            }
             DrawHeader();
             DrawChat();
             return true;
+        }
+
+        /// <summary>
+        /// Adds the message to the chat, asks the AI and adds the answer, which is returned.
+        /// Null when it failed, with the reason in the chat, or when it was cancelled.
+        /// </summary>
+        internal async Task<string> Ask(string sent, string retryHint, CancellationToken cancellationToken)
+        {
+            AddLine(true, sent, WHITE);
+            history.Add(new ChatTurn(true, sent));
+            try
+            {
+                var reply = await AI.Chat(history, cancellationToken);
+                history.Add(new ChatTurn(false, reply.Raw));
+                AddLine(false, reply.Text, WHITE);
+                draft = draft.Merge(reply.Settings);
+                pickSound.Play();
+                return reply.Text;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                history.RemoveAt(history.Count - 1);
+                RemoveLastLine();
+                return null;
+            }
+            catch (Exception e)
+            {
+                // The game stays playable without the AI: say why
+                history.RemoveAt(history.Count - 1);
+                AddLine(false, $"AI setup failed: {e.Message}{retryHint}", YELLOW);
+                return null;
+            }
+        }
+
+        internal void AddLine(bool fromPlayer, string text, string color)
+        {
+            lock (gate)
+            {
+                lines.Add((fromPlayer, text, color));
+            }
+        }
+
+        private void RemoveLastLine()
+        {
+            lock (gate)
+            {
+                lines.RemoveAt(lines.Count - 1);
+            }
+        }
+
+        /// <summary>The newest message of either side.</summary>
+        internal (bool FromPlayer, string Text, string Color) LastLine()
+        {
+            lock (gate)
+            {
+                return lines[lines.Count - 1];
+            }
         }
 
         /// <summary>Shows an animated label until the task is done. False when the player pressed Esc to leave.</summary>
@@ -165,85 +240,13 @@ namespace SnakeGame
             return true;
         }
 
-        /// <summary>
-        /// The first press opens the microphone, the second closes it and sends what was said.
-        /// False when the player left while waiting.
-        /// </summary>
-        private async Task<bool> ToggleMicrophone()
-        {
-            speech?.Cancel();
-            if (!voice.Listening)
-            {
-                try
-                {
-                    voice.StartListening();
-                }
-                catch (Exception e)
-                {
-                    lines.Add((false, $"Microphone failed: {e.Message}", YELLOW));
-                    DrawChat();
-                }
-                return true;
-            }
-
-            var recording = voice.StopListening();
-            DrawInput();
-            if (recording.Length < MinVoiceBytes)
-            {
-                lines.Add((false, "I did not hear anything. Press F2 and speak.", YELLOW));
-                DrawChat();
-                return true;
-            }
-
-            using var cancellation = new CancellationTokenSource();
-            string heard;
-            try
-            {
-                var transcript = voice.Transcribe(recording, cancellation.Token);
-                if (!await Wait(transcript, cancellation, "listening"))
-                {
-                    return false;
-                }
-                heard = await transcript;
-            }
-            catch (Exception e)
-            {
-                lines.Add((false, $"Voice failed: {e.Message} Press F2 to try again or type instead.", YELLOW));
-                DrawChat();
-                return true;
-            }
-
-            if (heard.Length == 0)
-            {
-                lines.Add((false, "I could not make that out. Press F2 and try again.", YELLOW));
-                DrawChat();
-                return true;
-            }
-
-            message = heard.Length > MaxLength ? heard.Substring(0, MaxLength) : heard;
-            return await Send(spoken: true);
-        }
-
-        /// <summary>Reads the answer aloud. The text is already on screen, so a failure here is not worth showing.</summary>
-        private async Task SpeakQuietly(string text, CancellationToken cancellationToken)
-        {
-            try
-            {
-                await voice.Speak(text, cancellationToken);
-            }
-            catch (Exception)
-            {
-            }
-        }
-
         public void Dispose()
         {
-            speech?.Cancel();
             voice.Dispose();
         }
 
         /// <summary>The title, the count and a snake that grows as topics get settled, with one fruit per open topic.</summary>
-        private void DrawHeader()
+        internal void DrawHeader()
         {
             var count = $"{draft.SettledCount} of {SettingsDraft.TopicCount} set";
             Write(left, top, Text("SNAKE", RAIN_HEAD) + Text("  AI setup", BROWN)
@@ -265,10 +268,13 @@ namespace SnakeGame
         {
             var inner = width - 2;
             var rows = new List<string>();
-            foreach (var (fromPlayer, text, color) in lines)
+            lock (gate)
             {
-                rows.AddRange(Message(fromPlayer, text, color));
-                rows.Add(Blank(inner));
+                foreach (var (fromPlayer, text, color) in lines)
+                {
+                    rows.AddRange(Message(fromPlayer, text, color));
+                    rows.Add(Blank(inner));
+                }
             }
             if (waiting != null)
             {
@@ -289,11 +295,18 @@ namespace SnakeGame
             Write(left, y + ChatHeight - 1, Text("╰" + new string('─', inner) + "╯", PLATE_BORDER));
         }
 
-        private IEnumerable<string> Message(bool fromPlayer, string text, string color)
+        /// <summary>One message as rows. A message longer than <paramref name="maxRows"/> ends with an ellipsis.</summary>
+        internal IEnumerable<string> Message(bool fromPlayer, string text, string color, int maxRows = int.MaxValue)
         {
             var textWidth = width - 4 - LabelWidth;
             var label = fromPlayer ? "You" : "Snake";
-            foreach (var line in Wrap(text, textWidth))
+            var wrapped = Wrap(text, textWidth).ToList();
+            if (wrapped.Count > maxRows)
+            {
+                wrapped = wrapped.Take(maxRows).ToList();
+                wrapped[maxRows - 1] = Cut(wrapped[maxRows - 1], textWidth - 1) + "…";
+            }
+            foreach (var line in wrapped)
             {
                 yield return Text(" " + label.PadRight(LabelWidth), fromPlayer ? BROWN : GREEN)
                     + Text(line.PadRight(textWidth) + " ", color);
@@ -301,7 +314,7 @@ namespace SnakeGame
             }
         }
 
-        private IEnumerable<string> Chips()
+        internal IEnumerable<string> Chips()
         {
             var settings = draft.ToSettings();
             var chips = new (bool Set, string Value, string Open)[]
@@ -342,9 +355,7 @@ namespace SnakeGame
             var space = inner - 5; // " > " before the text, the cursor and a margin after it
             var placeholder = Ready ? "Press Enter to play, or ask for a change" : "Describe your game...";
             var typed = message.Length > space ? message.Substring(message.Length - space) : message;
-            var body = voice.Listening
-                ? Field("● ", RED) + Field(Cut("Listening... press F2 to send", space).PadRight(space), RED)
-                : message.Length == 0
+            var body = message.Length == 0
                 ? Field("█", WHITE) + Field(Cut(placeholder, space).PadRight(space), STONE)
                 : Field(typed, WHITE) + Field("█".PadRight(space - typed.Length + 1), WHITE);
 
@@ -352,16 +363,24 @@ namespace SnakeGame
             Write(left, InputTop + 1, Text("│", GREEN) + Field(" > ", GREEN) + body + Field(" ", WHITE) + Text("│", GREEN));
             Write(left, InputTop + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
 
-            var enter = message.Trim().Length == 0 && Ready ? " play   " : " send   ";
-            var microphone = voice.Listening ? " send voice   " : " speak   ";
-            Write(left, InputTop + 4,
-                Text("Enter", RAIN_HEAD) + Text(enter, GREY) +
-                Text("F2", RAIN_HEAD) + Text(microphone, GREY) +
-                Text("Tab", RAIN_HEAD) + Text(" defaults   ", GREY) +
-                Text("Esc", RAIN_HEAD) + Text(" back", GREY));
+            var enter = message.Trim().Length == 0 && Ready ? "play" : "send";
+            DrawHints(("Enter", enter), ("Shift", "voice"), ("Tab", "defaults"), ("Esc", "back"));
         }
 
-        private static IEnumerable<string> Wrap(string text, int width)
+        /// <summary>The keys that work on this screen, under the input box.</summary>
+        internal void DrawHints(params (string Key, string Action)[] hints)
+        {
+            var row = string.Empty;
+            var used = 0;
+            foreach (var (key, action) in hints)
+            {
+                row += Text(key, RAIN_HEAD) + Text(" " + action + "   ", GREY);
+                used += key.Length + action.Length + 4;
+            }
+            Write(left, InputTop + 4, row + Blank(width - used));
+        }
+
+        internal static IEnumerable<string> Wrap(string text, int width)
         {
             while (text.Length > width)
             {
@@ -373,13 +392,13 @@ namespace SnakeGame
             yield return text;
         }
 
-        private static string Cut(string text, int width) => text.Length > width ? text.Substring(0, width) : text;
+        internal static string Cut(string text, int width) => text.Length > width ? text.Substring(0, width) : text;
 
-        private static string Blank(int length) => Text(new string(' ', Math.Max(0, length)), GREY);
+        internal static string Blank(int length) => Text(new string(' ', Math.Max(0, length)), GREY);
 
-        private static string Text(string text, string color) => text.Pastel(color).PastelBg(BACKGROUND_GREEN);
+        internal static string Text(string text, string color) => text.Pastel(color).PastelBg(BACKGROUND_GREEN);
 
-        private static string Field(string text, string color) => text.Pastel(color).PastelBg(BAR_EMPTY);
+        internal static string Field(string text, string color) => text.Pastel(color).PastelBg(BAR_EMPTY);
 
         private static void ClearScreen()
         {
@@ -392,7 +411,7 @@ namespace SnakeGame
             Console.SetCursorPosition(0, 0);
         }
 
-        private static void Write(int column, int row, string text)
+        internal static void Write(int column, int row, string text)
         {
             // A window that is too small cuts the screen off instead of crashing
             if (column < Console.BufferWidth && row < Console.BufferHeight)

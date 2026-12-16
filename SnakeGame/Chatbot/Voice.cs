@@ -17,23 +17,49 @@ namespace SnakeGame
         private MemoryStream recording;
         private WaveInEvent microphone;
         private WaveOutEvent speaker;
+        private long dropped; // bytes forgotten from the start of the recording
+        private volatile float level;
 
         internal bool Listening => microphone != null;
+
+        /// <summary>How loud it is at the microphone right now, from 0 to 1.</summary>
+        internal float Level => level;
+
+        /// <summary>Where the recording is now, counted from when listening started and not reset by <see cref="Forget"/>.</summary>
+        internal long Position
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return dropped + (recording?.Length ?? 0);
+                }
+            }
+        }
 
         /// <summary>Starts recording. Throws when there is no microphone.</summary>
         internal void StartListening()
         {
             var buffer = new MemoryStream();
-            var input = new WaveInEvent { WaveFormat = new WaveFormat(OpenRouterAudioClient.PcmSampleRate, 16, 1) };
+            var input = new WaveInEvent
+            {
+                WaveFormat = new WaveFormat(OpenRouterAudioClient.PcmSampleRate, 16, 1),
+                BufferMilliseconds = 50,
+            };
             input.DataAvailable += (_, e) =>
             {
+                level = Loudness(e.Buffer, e.BytesRecorded);
                 lock (gate)
                 {
                     buffer.Write(e.Buffer, 0, e.BytesRecorded);
                 }
             };
             input.StartRecording();
-            recording = buffer;
+            lock (gate)
+            {
+                recording = buffer;
+                dropped = 0;
+            }
             microphone = input;
         }
 
@@ -44,12 +70,66 @@ namespace SnakeGame
             microphone = null;
             input?.StopRecording();
             input?.Dispose();
+            level = 0;
             lock (gate)
             {
                 var pcm = recording?.ToArray() ?? Array.Empty<byte>();
                 recording = null;
+                dropped = 0;
                 return pcm;
             }
+        }
+
+        /// <summary>What was recorded from <paramref name="position"/> on, as 16 kHz mono PCM.</summary>
+        internal byte[] Since(long position)
+        {
+            lock (gate)
+            {
+                if (recording == null)
+                {
+                    return Array.Empty<byte>();
+                }
+                var all = recording.GetBuffer();
+                var from = (int)Math.Clamp(position - dropped, 0, recording.Length);
+                var pcm = new byte[recording.Length - from];
+                Buffer.BlockCopy(all, from, pcm, 0, pcm.Length);
+                return pcm;
+            }
+        }
+
+        /// <summary>Throws away what was recorded before <paramref name="position"/>, so listening can go on for hours.</summary>
+        internal void Forget(long position)
+        {
+            lock (gate)
+            {
+                if (recording == null || position <= dropped)
+                {
+                    return;
+                }
+                var skip = (int)Math.Min(position - dropped, recording.Length);
+                var keep = new byte[recording.Length - skip];
+                Buffer.BlockCopy(recording.GetBuffer(), skip, keep, 0, keep.Length);
+                recording.SetLength(0);
+                recording.Write(keep, 0, keep.Length);
+                dropped += skip;
+            }
+        }
+
+        /// <summary>The root mean square of 16-bit samples, from 0 to 1.</summary>
+        private static float Loudness(byte[] buffer, int bytes)
+        {
+            var samples = bytes / 2;
+            if (samples == 0)
+            {
+                return 0;
+            }
+            double sum = 0;
+            for (var i = 0; i < samples; i++)
+            {
+                double sample = BitConverter.ToInt16(buffer, i * 2);
+                sum += sample * sample;
+            }
+            return (float)(Math.Sqrt(sum / samples) / 32768.0);
         }
 
         /// <summary>What was said in the recording, or an empty string when nothing could be made out.</summary>
