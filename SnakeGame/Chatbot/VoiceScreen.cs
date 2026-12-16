@@ -42,6 +42,7 @@ namespace SnakeGame
         private bool greeted; // the first line is read aloud once, not on every return to this screen
         private double amplitude;
         private int waveRows = 3;
+        private int boxHeight;
         private (string Text, int Settled, Phase Phase, int Dots)? drawn;
 
         internal VoiceScreen(ChatbotTab tab, Voice voice)
@@ -50,10 +51,8 @@ namespace SnakeGame
             this.voice = voice;
         }
 
-        // The box takes the place of the message field too, so the keys come right under it
-        private int BoxHeight => tab.ChatHeight + 3;
-
-        private int Space => BoxHeight - 2;
+        // The bars and the text take the place of the message field too. The chips sit under them, then the keys.
+        private int AreaHeight => tab.ChatHeight + 3;
 
         /// <summary>Listens and answers until the player switches screen, starts the game or goes back.</summary>
         internal async Task<Outcome> Run()
@@ -273,33 +272,36 @@ namespace SnakeGame
             }
         }
 
-        /// <summary>The box around the bars, the newest text under them and the chips, redrawn when something changed.</summary>
+        /// <summary>The box with the bars and the newest text, and the chips under it. Redrawn when something changed.</summary>
         private void DrawDetails((bool FromPlayer, string Text, string Color) last)
         {
             var inner = tab.Width - 2;
             var chips = tab.Chips().ToList();
-            waveRows = Math.Max(3, Space - 1 - TextRows - 1 - chips.Count);
+            boxHeight = AreaHeight - chips.Count;
+            waveRows = Math.Max(3, boxHeight - 2 - 1 - TextRows);
 
-            var rows = new List<string>();
-            rows.Add(Blank(inner));
+            var rows = new List<string> { Blank(inner) };
             var text = tab.Message(last.FromPlayer, last.Text, last.Color, TextRows).ToList();
             rows.AddRange(text);
             for (var i = text.Count; i < TextRows; i++)
             {
                 rows.Add(Blank(inner));
             }
-            rows.Add(Blank(inner));
-            rows.AddRange(chips);
 
             var y = tab.BoxTop;
             Write(tab.Left, y, Text("╭" + new string('─', inner) + "╮", PLATE_BORDER));
             var first = y + 1 + waveRows;
-            for (var i = 0; first + i < y + BoxHeight - 1; i++)
+            for (var i = 0; first + i < y + boxHeight - 1; i++)
             {
                 var row = i < rows.Count ? rows[i] : Blank(inner);
                 Write(tab.Left, first + i, Text("│", PLATE_BORDER) + row + Text("│", PLATE_BORDER));
             }
-            Write(tab.Left, y + BoxHeight - 1, Text("╰" + new string('─', inner) + "╯", PLATE_BORDER));
+            Write(tab.Left, y + boxHeight - 1, Text("╰" + new string('─', inner) + "╯", PLATE_BORDER));
+
+            for (var i = 0; i < chips.Count; i++)
+            {
+                Write(tab.Left, y + boxHeight + i, Blank(1) + chips[i] + Blank(1));
+            }
         }
 
         /// <summary>The keys under the box, with a dot after the last one that shows what the microphone is doing.</summary>
