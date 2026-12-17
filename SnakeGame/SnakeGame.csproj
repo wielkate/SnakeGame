@@ -6,11 +6,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>SnakeGame</RootNamespace>
-    <AssemblyName>snake</AssemblyName>
+    <AssemblyName>snake-game</AssemblyName>
     <Version>1.0.0</Version>
-    <!-- Packed as a dotnet tool: "dotnet tool install" gives the command "snake" -->
+    <!-- Packed as a dotnet tool: "dotnet tool install" gives the command "snake-game" -->
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>snake</ToolCommandName>
+    <ToolCommandName>snake-game</ToolCommandName>
     <PackageId>SnakeGame</PackageId>
     <Description>Snake for the terminal, with AI and voice setup.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>

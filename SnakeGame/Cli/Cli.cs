@@ -3,11 +3,14 @@ using SnakeGame.Core;
 
 namespace SnakeGame;
 
-/// <summary>The commands of the <c>snake</c> program: help, play, set, unset and config.</summary>
+/// <summary>The commands of the <c>snake-game</c> program: help, play, set and config.</summary>
 internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error, TextReader input, Func<string, string?>? environment = null)
 {
-    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "ai", "voice", "no-sound", "help" };
+    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "no-sound", "help" };
     private static readonly IReadOnlySet<string> NoFlags = new HashSet<string> { "help" };
+
+    /// <summary>The order Esc goes round the setups, as in the menu.</summary>
+    private static readonly SetupMode[] Modes = { SetupMode.Manual, SetupMode.AiText, SetupMode.AiVoice };
 
     private readonly Func<string, string?> environment = environment ?? Environment.GetEnvironmentVariable;
 
@@ -23,28 +26,26 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
                 case "help" or "-h" or "--help":
                     return Help(rest.FirstOrDefault());
                 case "version" or "--version" or "-v":
-                    output.WriteLine($"snake {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}");
+                    output.WriteLine($"snake-game {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}");
                     return 0;
                 case "set":
                     return await SetAsync(Args.Parse(rest, NoFlags));
-                case "unset":
-                    return Unset(Args.Parse(rest, NoFlags));
                 case "config":
                     return ShowConfig(Args.Parse(rest, NoFlags));
                 case "play":
                     return await PlayAsync(Args.Parse(rest, PlayFlags));
                 default:
-                    throw new UsageException($"Unknown command '{args[0]}'. Run: snake help");
+                    throw new UsageException($"Unknown command '{args[0]}'. Run: snake-game help");
             }
         }
         catch (UsageException e)
         {
-            error.WriteLine($"snake: {e.Message}");
+            error.WriteLine($"snake-game: {e.Message}");
             return 2;
         }
         catch (ConfigException e)
         {
-            error.WriteLine($"snake: {e.Message}");
+            error.WriteLine($"snake-game: {e.Message}");
             return 1;
         }
     }
@@ -64,68 +65,70 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             case "set":
                 output.WriteLine(SetHelp);
                 return 0;
-            case "unset":
-                output.WriteLine("Usage: snake unset <name> [<name> ...]\n\nForgets a saved value, so the default (or the environment variable) applies again.\nRun 'snake help set' for the names.");
-                return 0;
             case "config":
-                output.WriteLine("Usage: snake config [path]\n\nShows every setting with its value and where the value comes from (config file, environment variable or default).\n'snake config path' prints only the place of the config file.");
+                output.WriteLine("Usage: snake-game config [path]\n\nShows every setting with its value and where the value comes from (config file, environment variable or default).\n'snake-game config path' prints only the place of the config file.");
                 return 0;
             default:
-                throw new UsageException($"No help for '{topic}'. Commands: play, set, unset, config");
+                throw new UsageException($"No help for '{topic}'. Commands: play, set, config");
         }
     }
 
     private const string GeneralHelp = """
-        snake - Snake for the terminal, with AI and voice setup
+        snake-game - Snake for the terminal, with AI and voice setup
 
         Usage:
-          snake <command> [options]
+          snake-game <command> [options]
 
         Commands:
           play     Play the game
-          set      Save a key, a model or a game default
-          unset    Forget a saved value
+          set      Save a setting in the config file
           config   Show every setting and the config file
-          help     Show help: snake help <command>
+          help     Show help: snake-game help <command>
 
         Getting started:
-          snake set openrouter-key     Save your OpenRouter key (asked for, so it stays out of your shell history)
-          snake play                   Play with your defaults
-          snake play --ai              Describe the game you want in a chat
-          snake play --voice           The same by talking (needs ffmpeg)
+          snake-game set openrouter-api-key   Save your OpenRouter key (asked for, so it stays out of your shell history)
+          snake-game play                     The menu: choose how to set the game up
+          snake-game play --ai-typing         Describe the game you want in a chat
+          snake-game play --ai-voice          The same by talking (needs ffmpeg)
+          snake-game play --manual            Set it up by hand
+
+        Your defaults (snake color, board, fruits, obstacles ...), keys and models are in the config file.
+        Edit it, or use 'snake-game set'. 'snake-game config path' says where it is.
         """;
 
     private static string PlayHelp => $"""
-        Usage: snake play [--ai | --voice] [options]
+        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
 
-        Plays one game. Without --ai or --voice the game starts at once, with your saved defaults.
+        Plays one game. Without a mode the menu opens, and you choose how to set the game up there.
 
         Modes:
-          --ai           Set the game up by chatting with the AI (needs: snake set openrouter-key)
-          --voice        Set it up by talking (needs ffmpeg, and a key for OpenRouter or ElevenLabs)
+          --manual       Set the game up by hand, on a screen with a preview
+          --ai-typing    Set it up by chatting with the AI (needs: snake-game set openrouter-api-key)
+          --ai-voice     Set it up by talking (needs ffmpeg and an OpenRouter key; ElevenLabs is used for the voice when its key is set)
 
-        Options, for this game only (they beat what 'snake set' saved):
-        {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-12} {s.Values,-20} {s.Description}"))}
-          --no-sound     Turn the sound effects off
+        Options, for this game only (they beat the config file):
+        {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
+          --no-sound       Turn the sound effects off
 
         In the game: arrow keys or WASD steer, Esc or Q quits.
+        In the menu and the setups, Esc goes on to the next setup. With a mode flag it leaves instead.
         """;
 
     private static string SetHelp => $"""
-        Usage: snake set <name> [value]
-               snake set                 (this list)
+        Usage: snake-game set <name> [value]
+               snake-game set                 (this list)
 
-        Saves a value in the config file. A key is asked for when you leave the value out,
-        and is also read from the input: echo $KEY | snake set openrouter-key
+        Saves a value in the config file, which you can also edit by hand. A key is asked for when you
+        leave the value out, and is also read from the input: echo $KEY | snake-game set openrouter-api-key
 
         Names:
-        {string.Join("\n", Setting.All.Select(s => $"  {s.Name,-22} {s.Values,-20} {s.Description}"))}
+        {string.Join("\n", Setting.All.Select(s => $"  {s.Name,-20} {s.Values,-20} {s.Description}"))}
 
         An environment variable (OPENROUTER_API_KEY, OPENROUTER_MODEL, ELEVENLABS_API_KEY and so on)
-        beats the config file. 'snake config' shows which one is used.
+        beats the config file. 'snake-game config' shows which one is used.
         """;
 
-    // ---- set, unset, config ----
+    // ---- set, config ----
 
     private async Task<int> SetAsync(Args args)
     {
@@ -136,17 +139,17 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
         if (args.Positionals.Count > 2 || args.Options.Count > 0)
         {
-            throw new UsageException("Usage: snake set <name> [value]");
+            throw new UsageException("Usage: snake-game set <name> [value]");
         }
 
         var setting = Setting.Find(args.Positionals[0])
-            ?? throw new UsageException($"Unknown setting '{args.Positionals[0]}'. Run: snake set");
+            ?? throw new UsageException($"Unknown setting '{args.Positionals[0]}'. Run: snake-game set");
         var value = args.Positionals.Count == 2 ? args.Positionals[1] : null;
         if (value == null)
         {
             if (!setting.Secret)
             {
-                throw new UsageException($"{setting.Name} needs a value: snake set {setting.Name} <{setting.Values}>");
+                throw new UsageException($"{setting.Name} needs a value: snake-game set {setting.Name} <{setting.Values}>");
             }
             value = await ReadSecretAsync(setting.Description);
         }
@@ -154,7 +157,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         AppConfig updated;
         try
         {
-            updated = setting.Apply(store.Load(), value);
+            updated = setting.Apply(store.LoadOrDefaults(), value);
         }
         catch (ConfigException e) when (e.Message.StartsWith(setting.Name))
         {
@@ -170,37 +173,17 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         return 0;
     }
 
-    private int Unset(Args args)
-    {
-        if (args.Flags.Contains("help") || args.Positionals.Count == 0 || args.Options.Count > 0)
-        {
-            throw new UsageException("Usage: snake unset <name> [<name> ...]");
-        }
-
-        var settings = args.Positionals
-            .Select(name => Setting.Find(name) ?? throw new UsageException($"Unknown setting '{name}'. Run: snake set"))
-            .ToList();
-        var config = store.Load();
-        foreach (var setting in settings)
-        {
-            config = setting.Apply(config, null);
-        }
-        store.Save(config);
-        output.WriteLine($"Forgot {string.Join(", ", settings.Select(s => s.Name))}.");
-        return 0;
-    }
-
     private int ShowConfig(Args args)
     {
         if (args.Flags.Contains("help") || args.Options.Count > 0 || args.Positionals.Count > 1)
         {
-            throw new UsageException("Usage: snake config [path]");
+            throw new UsageException("Usage: snake-game config [path]");
         }
         if (args.Positionals.Count == 1)
         {
             if (args.Positionals[0] != "path")
             {
-                throw new UsageException("Usage: snake config [path]");
+                throw new UsageException("Usage: snake-game config [path]");
             }
             output.WriteLine(store.Path);
             return 0;
@@ -209,7 +192,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         var config = store.Load();
         var services = new Services(config, environment);
         var defaults = new GameSettings();
-        output.WriteLine($"Config file: {store.Path}{(File.Exists(store.Path) ? "" : " (not created yet)")}");
+        output.WriteLine($"Config file: {store.Path}{(File.Exists(store.Path) ? "" : " (not created yet: 'snake-game play' or 'snake-game set' creates it)")}");
         output.WriteLine();
         output.WriteLine($"{"NAME",-22} {"VALUE",-24} SOURCE");
         foreach (var setting in Setting.All)
@@ -225,7 +208,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
     private static string? DefaultOf(Setting setting, GameSettings defaults) => setting.Name switch
     {
         "speed" => defaults.Speed.ToString().ToLowerInvariant(),
-        "snake" => defaults.SnakeColor.ToString().ToLowerInvariant(),
+        "snake-color" => defaults.SnakeColor.ToString().ToLowerInvariant(),
         "board" => defaults.BoardColor.ToString().ToLowerInvariant(),
         "height" => defaults.BoardHeight.ToString(),
         "width" => defaults.BoardWidth.ToString(),
@@ -286,19 +269,20 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
         if (args.Positionals.Count > 0)
         {
-            throw new UsageException($"Unexpected '{args.Positionals[0]}'. Run: snake help play");
+            throw new UsageException($"Unexpected '{args.Positionals[0]}'. Run: snake-game help play");
         }
-        if (args.Flags.Contains("ai") && args.Flags.Contains("voice"))
+        var chosen = ModeFlags.Where(flag => args.Flags.Contains(flag.Name)).Select(flag => flag.Mode).ToList();
+        if (chosen.Count > 1)
         {
-            throw new UsageException("Choose one: --ai or --voice.");
+            throw new UsageException("Choose one: --manual, --ai-typing or --ai-voice.");
         }
 
-        var config = store.Load();
+        var config = store.LoadOrCreate();
         foreach (var (name, value) in args.Options)
         {
             var setting = Setting.Find(name) is { IsGame: true } found
                 ? found
-                : throw new UsageException($"Unknown option --{name}. Run: snake help play");
+                : throw new UsageException($"Unknown option --{name}. Run: snake-game help play");
             try
             {
                 config = setting.Apply(config, value);
@@ -312,30 +296,38 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
         if (!Terminal.IsInteractive)
         {
-            error.WriteLine("snake: play needs a terminal: input and output must not be redirected.");
+            error.WriteLine("snake-game: play needs a terminal: input and output must not be redirected.");
             return 1;
         }
 
         var defaults = config.GameDefaults();
         var services = new Services(config, environment);
-        var settings = await ChooseSettingsAsync(args, services, defaults);
-        if (settings == null)
-        {
-            return 0;
-        }
-
-        var (columns, rows) = ConsoleGame.RequiredSize(settings);
+        var (columns, rows) = ConsoleGame.RequiredSize(defaults);
         if (Console.WindowWidth < columns || Console.WindowHeight < rows)
         {
-            error.WriteLine($"snake: this game needs a terminal of at least {columns} x {rows}, and yours is {Console.WindowWidth} x {Console.WindowHeight}.");
-            error.WriteLine("Make the window bigger, or use a smaller board: snake play --width 15 --height 15");
+            error.WriteLine($"snake-game: this game needs a terminal of at least {columns} x {rows}, and yours is {Console.WindowWidth} x {Console.WindowHeight}.");
+            error.WriteLine("Make the window bigger, or use a smaller board: snake-game play --width 15 --height 15");
             return 1;
         }
 
         Terminal.Enter();
         try
         {
-            Countdown();
+            var settings = await SetUpAsync(chosen.Count == 1 ? chosen[0] : null, services, defaults);
+            if (settings == null)
+            {
+                return 0;
+            }
+
+            var (gameColumns, gameRows) = ConsoleGame.RequiredSize(settings);
+            if (Console.WindowWidth < gameColumns || Console.WindowHeight < gameRows)
+            {
+                Terminal.Leave();
+                error.WriteLine($"snake-game: this board needs a terminal of at least {gameColumns} x {gameRows}, and yours is {Console.WindowWidth} x {Console.WindowHeight}.");
+                return 1;
+            }
+
+            LoadingScreen.Show(settings);
             bool again;
             do
             {
@@ -351,61 +343,76 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         return 0;
     }
 
-    /// <summary>The settings to play with: the defaults as they are, or what a chat with the AI settled. Null when the player left.</summary>
-    private async Task<GameSettings?> ChooseSettingsAsync(Args args, Services services, GameSettings defaults)
+    private static readonly (string Name, SetupMode Mode)[] ModeFlags =
     {
-        var voiceMode = args.Flags.Contains("voice");
-        if (!voiceMode && !args.Flags.Contains("ai"))
-        {
-            return defaults;
-        }
+        ("manual", SetupMode.Manual),
+        ("ai-typing", SetupMode.AiText),
+        ("ai-voice", SetupMode.AiVoice),
+    };
 
-        Terminal.EnableColors();
-        if (voiceMode)
+    /// <summary>
+    /// The settings to play with, or null when the player left. With no mode the menu comes first, once.
+    /// Esc goes round the setups (manual, typing, voice), and the chat is kept while it does. A mode given as a flag is left by Esc.
+    /// </summary>
+    private static async Task<GameSettings?> SetUpAsync(SetupMode? flag, Services services, GameSettings defaults)
+    {
+        var mode = flag ?? Menu.Choose(services);
+        var asked = true; // the first mode was asked for, so a missing key is an error; going round, a mode without a key is skipped
+        var chat = new Lazy<ChatbotTab>(() => new ChatbotTab(services, defaults));
+        try
         {
-            if (!services.HasVoiceKey)
+            while (true)
             {
-                throw new ConfigException("Voice needs a key. Run: snake set openrouter-key (or: snake set elevenlabs-key)");
-            }
-
-            using var voice = new Voice(services);
-            var talk = new VoiceChat(new ChatSession(services.Chat), voice, defaults);
-            switch (await talk.RunAsync())
-            {
-                case VoiceChat.Outcome.Play:
-                    return talk.Settings;
-                case VoiceChat.Outcome.Leave:
+                if (Missing(mode, services) is { } problem)
+                {
+                    if (asked)
+                    {
+                        throw new ConfigException(problem);
+                    }
+                    mode = Modes[(Array.IndexOf(Modes, mode) + 1) % Modes.Length];
+                    continue;
+                }
+                asked = false;
+                var settings = mode switch
+                {
+                    SetupMode.Manual => ManualSetupScreen.Show(defaults),
+                    SetupMode.AiText => await chat.Value.Run(voiceMode: false),
+                    _ => await chat.Value.Run(voiceMode: true),
+                };
+                if (settings != null)
+                {
+                    return settings;
+                }
+                if (flag != null)
+                {
                     return null;
+                }
+                mode = Modes[(Array.IndexOf(Modes, mode) + 1) % Modes.Length];
+                Sounds.pickSound.Play();
             }
-            // The microphone failed: the same chat goes on by typing
         }
-
-        if (!services.HasChatKey)
+        finally
         {
-            throw new ConfigException("AI setup needs an OpenRouter key. Run: snake set openrouter-key");
+            if (chat.IsValueCreated)
+            {
+                chat.Value.Dispose();
+            }
         }
-        return await new TextChat(new ChatSession(services.Chat), defaults, input, output, color: true).RunAsync();
     }
 
-    private static void Countdown()
+    /// <summary>What is missing to use the setup, or null when it can be used.</summary>
+    private static string? Missing(SetupMode mode, Services services)
     {
-        const string Fact = "Nokia made Snake famous by preloading it on the Nokia 6110 in 1997.";
-        Terminal.Clear(Colors.BACKGROUND_GREEN);
-        Sounds.countdownSound.Play();
-        for (var count = 3; count >= 1; count--)
+        if (mode == SetupMode.Manual)
         {
-            var lines = AsciiArt.Render(count.ToString());
-            var top = Math.Max(0, (Console.WindowHeight - lines.Length) / 2 - 1);
-            for (var i = 0; i < lines.Length; i++)
-            {
-                Console.SetCursorPosition(Math.Max(0, (Console.WindowWidth - lines[i].Length) / 2), top + i);
-                Console.Write(lines[i].Pastel(Colors.WHITE).PastelBg(Colors.BACKGROUND_GREEN));
-            }
-            var fact = Fact.Length < Console.WindowWidth ? Fact : "";
-            Console.SetCursorPosition(Math.Max(0, (Console.WindowWidth - fact.Length) / 2), top + lines.Length + 2);
-            Console.Write(fact.Pastel(Colors.MUTED).PastelBg(Colors.BACKGROUND_GREEN));
-            Thread.Sleep(1000);
+            return null;
         }
-        Sounds.countdownSound.Stop();
+        if (!services.HasChatKey)
+        {
+            return "AI setup needs an OpenRouter key. Run: snake-game set openrouter-api-key";
+        }
+        return mode == SetupMode.AiVoice && !services.HasVoiceKey
+            ? "Voice needs a key. Run: snake-game set openrouter-api-key (or: snake-game set elevenlabs-api-key)"
+            : null;
     }
 }
