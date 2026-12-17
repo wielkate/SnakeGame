@@ -83,6 +83,7 @@ public class TextChatTests
     {
         var (_, output) = await Chat("hi\n\n", _ => Reply("Hello."));
 
-        Assert.DoesNotContain("\u001b", output);
+        // Ordinal: a culture-sensitive search treats the control character as ignorable and "finds" it anywhere
+        Assert.False(output.Contains('\u001b'));
     }
 }
