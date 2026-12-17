@@ -72,7 +72,7 @@ internal sealed class Voice(Services services) : IDisposable
 
         throw new InvalidOperationException(
             $"No microphone: {failures.LastOrDefault(f => f.Length > 0) ?? "ffmpeg found no input"}. " +
-            "Pick one with: snake set microphone <name>");
+            "Pick one with: snake-game set microphone <name>");
     }
 
     /// <summary>Stops recording and returns what was heard as 16 kHz mono PCM.</summary>

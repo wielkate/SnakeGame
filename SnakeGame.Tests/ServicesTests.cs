@@ -10,9 +10,9 @@ public class ServicesTests
     [Fact]
     public void The_config_file_is_used_when_there_is_no_environment_variable()
     {
-        var services = With(new AppConfig { OpenRouterKey = "from-file", Model = "a/b" });
+        var services = With(new AppConfig { OpenRouterKey = "from-file", OpenRouterModel = "a/b" });
 
-        Assert.Equal(("from-file", "config"), services.Lookup("openrouter-key"));
+        Assert.Equal(("from-file", "config"), services.Lookup("openrouter-api-key"));
         Assert.Equal("a/b", services.Model);
         Assert.True(services.HasChatKey);
     }
@@ -22,7 +22,7 @@ public class ServicesTests
     {
         var services = With(new AppConfig { OpenRouterKey = "from-file" }, new() { ["OPENROUTER_API_KEY"] = " from-env " });
 
-        Assert.Equal(("from-env", "env"), services.Lookup("openrouter-key"));
+        Assert.Equal(("from-env", "env"), services.Lookup("openrouter-api-key"));
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public class ServicesTests
     {
         var services = With(new AppConfig { OpenRouterKey = "from-file" }, new() { ["OPENROUTER_API_KEY"] = "  " });
 
-        Assert.Equal(("from-file", "config"), services.Lookup("openrouter-key"));
+        Assert.Equal(("from-file", "config"), services.Lookup("openrouter-api-key"));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class ServicesTests
     {
         var services = With(new AppConfig());
 
-        Assert.Null(services.Lookup("openrouter-key"));
+        Assert.Null(services.Lookup("openrouter-api-key"));
         Assert.False(services.HasChatKey);
         Assert.False(services.HasVoiceKey);
         Assert.Equal(OpenRouterClient.DefaultModel, services.Model);
@@ -63,7 +63,7 @@ public class ServicesTests
     {
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => With(new AppConfig()).Chat([new(true, "hi")], new SettingsDraft(), default));
 
-        Assert.Contains("snake set openrouter-key", error.Message);
+        Assert.Contains("snake-game set openrouter-api-key", error.Message);
     }
 
     [Fact]
@@ -71,6 +71,26 @@ public class ServicesTests
     {
         var error = Assert.Throws<InvalidOperationException>(() => With(new AppConfig()).Speech());
 
-        Assert.Contains("snake set", error.Message);
+        Assert.Contains("snake-game set", error.Message);
+    }
+
+    [Fact]
+    public void The_speech_models_come_from_the_config_for_either_voice()
+    {
+        var eleven = With(new AppConfig { ElevenLabsKey = "e", SttModel = "stt-x", TtsModel = "tts-x" });
+        var open = With(new AppConfig { OpenRouterKey = "o", SttModel = "stt-y", TtsModel = "tts-y" });
+
+        Assert.Equal(("stt-x", "config"), eleven.Lookup("stt-model"));
+        Assert.Equal(("tts-y", "config"), open.Lookup("tts-model"));
+        Assert.IsType<ElevenLabsClient>(eleven.Speech());
+        Assert.IsType<OpenRouterAudioClient>(open.Speech());
+    }
+
+    [Fact]
+    public void An_environment_variable_sets_a_speech_model()
+    {
+        var services = With(new AppConfig { SttModel = "from-file" }, new() { ["SNAKE_STT_MODEL"] = "from-env" });
+
+        Assert.Equal(("from-env", "env"), services.Lookup("stt-model"));
     }
 }
