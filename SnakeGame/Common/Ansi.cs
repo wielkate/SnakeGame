@@ -16,6 +16,12 @@ internal static class Ansi
         return start + text.Replace(Reset, Reset + start) + Reset;
     }
 
+    internal static string Pastel(this string text, System.Drawing.Color color) => text.Pastel(Hex(color));
+
+    internal static string PastelBg(this string text, System.Drawing.Color color) => text.PastelBg(Hex(color));
+
+    private static string Hex(System.Drawing.Color color) => $"{color.R:x2}{color.G:x2}{color.B:x2}";
+
     private static string Rgb(string hex)
     {
         var value = int.Parse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
