@@ -176,7 +176,7 @@ public sealed class CliTests : IDisposable
     [Theory]
     [InlineData("play --bogus 1", "Unknown option --bogus")]
     [InlineData("play --openrouter-api-key abc", "Unknown option --openrouter-api-key")]
-    [InlineData("play --ai", "Unknown option --ai")]
+    [InlineData("play --ai", "--ai needs a value")]
     [InlineData("play --manual --ai-voice", "Choose one")]
     [InlineData("play --ai-typing --ai-voice", "Choose one")]
     [InlineData("play --snake red", "Unknown option --snake")]

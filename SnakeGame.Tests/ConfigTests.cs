@@ -105,10 +105,7 @@ public sealed class ConfigTests : IDisposable
     [Fact]
     public void A_file_edited_by_hand_is_read_with_comments_spacing_and_bare_words()
     {
-        Write("""
-            # my file
-            [ignored-nothing]
-            """.Replace("[ignored-nothing]\n", "").TrimEnd() + "\n" +
+        Write("# my file\n" +
             "snake-color=GREEN   # shouting is fine\n" +
             "  speed = \"Medium\" # a comment\r\n" +
             "fruits = 7\n" +
