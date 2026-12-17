@@ -158,7 +158,9 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
         }
 
         settings = found;
-        var clean = Regex.Replace(Leaked.Replace(text, ""), @"\(\s*\)", "");
+        // A whole "(fruitsNumber: 9, obstaclesNumber: 0)" goes first, so no bracket is left behind
+        var clean = Regex.Replace(text, @"\(\s*(snakeColor|boardColor|boardHeight|boardWidth|fruitsNumber|obstaclesNumber|speed)\s*[:=][^()]*\)", " ", RegexOptions.IgnoreCase);
+        clean = Leaked.Replace(clean, "");
         clean = Regex.Replace(clean, @"\s+", " ").Trim();
         return clean.Length > 0 ? clean : text;
     }
