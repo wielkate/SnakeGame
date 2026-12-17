@@ -33,8 +33,9 @@ namespace SnakeGame
         private readonly object gate = new object(); // the voice screen adds lines from another thread
         private readonly Voice voice = new Voice();
         private readonly VoiceScreen voiceScreen;
+        private string title = "AI setup";
 
-        private ChatbotTab()
+        internal ChatbotTab()
         {
             voiceScreen = new VoiceScreen(this, voice);
             width = Math.Max(40, Math.Min(84, Console.WindowWidth - 4));
@@ -60,34 +61,24 @@ namespace SnakeGame
 
         internal bool Ready => draft.SettledCount == SettingsDraft.TopicCount;
 
-        /// <summary>Returns the settings to play with, or null when the player goes back to the menu.</summary>
-        internal static async Task<GameSettings> TabAsync()
+        /// <summary>
+        /// Runs the chat by voice or by typing. Returns the settings to play with, or null when the player pressed Esc to go on
+        /// to the next setup mode.
+        /// </summary>
+        internal async Task<GameSettings> Run(bool voiceMode)
         {
             Console.CursorVisible = false;
             ClearScreen();
-            using var tab = new ChatbotTab();
-            var settings = await tab.Run();
-            ClearScreen();
-            return settings;
-        }
-
-        /// <summary>Typing and voice are two screens. F2 switches between them.</summary>
-        private async Task<GameSettings> Run()
-        {
-            var voiceMode = true; // the chat starts by voice, F2 goes to typing
-            while (true)
+            title = voiceMode ? "AI setup - voice mode" : "AI setup - text mode";
+            var outcome = voiceMode ? await voiceScreen.Run() : await TypeMessages();
+            if (outcome == Outcome.Switch)
             {
-                var outcome = voiceMode ? await voiceScreen.Run() : await TypeMessages();
-                if (outcome == Outcome.Leave)
-                {
-                    return null;
-                }
-                if (outcome == Outcome.Play)
-                {
-                    return draft.ToSettings();
-                }
-                voiceMode = !voiceMode;
+                // The microphone failed, and the reason is in the chat: carry on by typing
+                title = "AI setup - text mode";
+                ClearScreen();
+                outcome = await TypeMessages();
             }
+            return outcome == Outcome.Play ? draft.ToSettings() : null;
         }
 
         private async Task<Outcome> TypeMessages()
@@ -109,8 +100,6 @@ namespace SnakeGame
                 {
                     case ConsoleKey.Escape:
                         return Outcome.Leave;
-                    case ConsoleKey.F2:
-                        return Outcome.Switch;
                     case ConsoleKey.Tab:
                         selectSound.PlaySync();
                         return Outcome.Play;
@@ -263,8 +252,8 @@ namespace SnakeGame
         internal void DrawHeader()
         {
             var count = $"{draft.SettledCount} of {SettingsDraft.TopicCount} set";
-            Write(left, top, Text("SNAKE", RAIN_HEAD) + Text("  AI setup", BROWN)
-                + Text(count.PadLeft(width - 15), GREY));
+            Write(left, top, Text("SNAKE", RAIN_HEAD) + Text("  " + title, BROWN)
+                + Text(count.PadLeft(Math.Max(count.Length, width - 7 - title.Length)), GREY));
 
             var segments = Math.Max(1, draft.SettledCount * 2);
             var track = Text(string.Concat(Enumerable.Repeat("█▉", segments - 1)), GREEN) + Text("█▉", RAIN_HEAD);
@@ -378,7 +367,7 @@ namespace SnakeGame
             Write(left, InputTop + 2, Text("╰" + new string('─', inner) + "╯", GREEN));
 
             var enter = message.Trim().Length == 0 && Ready ? "play" : "send";
-            DrawHints(("Enter", enter), ("F2", "voice mode"), ("Tab", "play now"), ("Esc", "back"));
+            DrawHints(("Enter", enter), ("Tab", "play now"), ("Esc", "next mode"));
         }
 
         /// <summary>The keys that work on this screen, under the input box.</summary>

@@ -18,7 +18,7 @@ namespace SnakeGame
         private const int CursorBlinkFrames = 10;
         private const int PlatePadding = 6;
 
-        private static readonly SetupMode[] modes = { SetupMode.AI, SetupMode.Manual };
+        private static readonly SetupMode[] modes = { SetupMode.Manual, SetupMode.AiText, SetupMode.AiVoice };
 
         private const string Fact = "Nokia made Snake famous by preloading it on the Nokia 6110 in 1997.";
 
@@ -34,17 +34,36 @@ namespace SnakeGame
             await MainTab();
         }
 
+        /// <summary>The menu comes once. After that Esc goes round the three setups: manual, AI by typing, AI by voice.</summary>
         private static async Task MainTab()
         {
+            var mode = ChooseMode();
+            selectSound.PlaySync();
+
             GameSettings settings;
-            do
+            ChatbotTab chat = null; // kept while the player goes round, so the chat is still there when they come back
+            try
             {
-                var mode = ChooseMode();
-                selectSound.PlaySync();
-                // The AI chat gives no settings when the player backs out of it
-                settings = mode == SetupMode.AI ? await ChatbotTab.TabAsync() : ShowManualSetup();
+                while (true)
+                {
+                    settings = mode switch
+                    {
+                        SetupMode.Manual => ShowManualSetup(),
+                        SetupMode.AiText => await (chat ??= new ChatbotTab()).Run(voiceMode: false),
+                        _ => await (chat ??= new ChatbotTab()).Run(voiceMode: true),
+                    };
+                    if (settings != null)
+                    {
+                        break;
+                    }
+                    mode = modes[(Array.IndexOf(modes, mode) + 1) % modes.Length];
+                    pickSound.Play();
+                }
             }
-            while (settings == null);
+            finally
+            {
+                chat?.Dispose();
+            }
 
             LoadingTab();
             PlayTab(settings);
@@ -101,7 +120,13 @@ namespace SnakeGame
         /// <summary>Shows the way the player asked for as picked, then moves on.</summary>
         private static SetupMode ChooseSpoken(SetupAnswer spoken)
         {
-            selectedIndex = Array.IndexOf(modes, spoken == SetupAnswer.AI ? SetupMode.AI : SetupMode.Manual);
+            var mode = spoken switch
+            {
+                SetupAnswer.Manual => SetupMode.Manual,
+                SetupAnswer.AiText => SetupMode.AiText,
+                _ => SetupMode.AiVoice,
+            };
+            selectedIndex = Array.IndexOf(modes, mode);
             pickSound.PlaySync();
             DisplayMenuOptions(true);
             Thread.Sleep(500);
@@ -138,7 +163,13 @@ namespace SnakeGame
 
         private static string MenuText(SetupMode mode, bool selected)
         {
-            return (selected ? "> " : "  ") + $"{mode} setup ";
+            var name = mode switch
+            {
+                SetupMode.Manual => "Manual setup",
+                SetupMode.AiText => "AI setup - text mode",
+                _ => "AI setup - voice mode",
+            };
+            return (selected ? "> " : "  ") + name + " ";
         }
 
         private static void DisplayMenuOptions(bool cursorOn)

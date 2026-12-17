@@ -64,7 +64,7 @@ namespace SnakeGame
             }
             catch (Exception e)
             {
-                // The typing screen shows the reason
+                // The chat carries on by typing, and shows the reason
                 tab.AddLine(false, $"Microphone failed: {e.Message}", YELLOW);
                 return Outcome.Switch;
             }
@@ -97,10 +97,6 @@ namespace SnakeGame
                         {
                             selectSound.PlaySync();
                             return Outcome.Play;
-                        }
-                        if (key.Key == ConsoleKey.F2)
-                        {
-                            return Outcome.Switch;
                         }
                     }
 
@@ -188,7 +184,7 @@ namespace SnakeGame
             }
             catch (Exception e)
             {
-                tab.AddLine(false, $"Voice failed: {e.Message} Speak again or press F2 to type.", YELLOW);
+                tab.AddLine(false, $"Voice failed: {e.Message} Speak again, or press Esc and pick the text mode.", YELLOW);
                 return;
             }
 
@@ -308,7 +304,7 @@ namespace SnakeGame
         /// <summary>The keys under the box, with a dot and a word after the last one that show what the microphone is doing.</summary>
         private void DrawIndicator(int dots)
         {
-            var used = tab.DrawHints(("F2", "typing mode"), ("Tab", "play now"), ("Esc", "back"));
+            var used = tab.DrawHints(("Tab", "play now"), ("Esc", "next mode"));
             var (color, word) = phase switch
             {
                 Phase.Hearing => (RED, "Hearing"),

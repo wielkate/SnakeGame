@@ -47,7 +47,7 @@ namespace SnakeGame
 
         internal static GameSettings Show()
         {
-            // Tab goes back to the menu without settings
+            // Esc goes on to the next setup mode, without settings
             if (!new ManualSetupScreen().Run())
             {
                 return null;
@@ -158,7 +158,7 @@ namespace SnakeGame
             Write(left, top + BoxHeight + 1,
                 Text("↑↓", RAIN_HEAD) + Text(" choose   ", GREY) +
                 Text("←→", RAIN_HEAD) + Text(" change   ", GREY) +
-                Text("Esc", RAIN_HEAD) + Text(" back   ", GREY) +
+                Text("Esc", RAIN_HEAD) + Text(" next mode   ", GREY) +
                 Text("Enter", RAIN_HEAD) + Text(" play", GREY));
         }
 

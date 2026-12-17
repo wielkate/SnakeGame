@@ -4,8 +4,9 @@
     {
         internal enum SetupMode
         {
-            AI,
-            Manual
+            Manual,
+            AiText,
+            AiVoice
         }
     }
 }
