@@ -22,6 +22,7 @@ namespace SnakeGame
         private static int selectedRowIndex = 0;
 
         // A fixed height and at most 100 columns, so there is space around the menu in a bigger window
+        private readonly bool leavesOnEsc;
         private readonly int listWidth;
         private readonly int previewWidth;
         private readonly int left;
@@ -30,8 +31,9 @@ namespace SnakeGame
 
         private enum Setting { Height, Width, Fruit, Obstacles, Speed, Board, Snake }
 
-        private ManualSetupScreen()
+        private ManualSetupScreen(bool leavesOnEsc)
         {
+            this.leavesOnEsc = leavesOnEsc;
             var roomy = Console.WindowWidth >= 110;
             listWidth = roomy ? 44 : 36;
             previewWidth = roomy ? 54 : 42;
@@ -45,12 +47,13 @@ namespace SnakeGame
 
         private int PreviewLeft => left + listWidth + Gap;
 
-        internal static GameSettings Show(GameSettings defaults)
+        /// <param name="leavesOnEsc">True when Esc quits (the mode was asked for), false when it goes on to the next setup mode.</param>
+        internal static GameSettings Show(GameSettings defaults, bool leavesOnEsc)
         {
             settings = defaults.Normalize();
             selectedRowIndex = 0;
             // Esc leaves without settings
-            if (!new ManualSetupScreen().Run())
+            if (!new ManualSetupScreen(leavesOnEsc).Run())
             {
                 return null;
             }
@@ -161,7 +164,7 @@ namespace SnakeGame
             Write(left, top + BoxHeight + 1,
                 Text("↑↓", RAIN_HEAD) + Text(" choose   ", GREY) +
                 Text("←→", RAIN_HEAD) + Text(" change   ", GREY) +
-                Text("Esc", RAIN_HEAD) + Text(" back   ", GREY) +
+                Text("Esc", RAIN_HEAD) + Text(leavesOnEsc ? " quit   " : " next mode   ", GREY) +
                 Text("Enter", RAIN_HEAD) + Text(" play", GREY));
         }
 

@@ -62,7 +62,7 @@ internal sealed class ChatbotTab : IDisposable
 
     /// <summary>
     /// Runs the chat by voice or by typing. Returns the settings to play with, or null when the player pressed Esc to go on
-    /// to the next setup mode. The chat stays in this object, so it is still there when the player comes back.
+    /// to the next setup mode. The chat is dropped then, and the next visit starts afresh.
     /// </summary>
     internal async Task<GameSettings?> Run(bool voiceMode)
     {

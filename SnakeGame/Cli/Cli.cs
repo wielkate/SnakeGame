@@ -6,7 +6,7 @@ namespace SnakeGame;
 /// <summary>The commands of the <c>snake-game</c> program: help, play, set and config.</summary>
 internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error, TextReader input, Func<string, string?>? environment = null)
 {
-    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "no-sound", "help" };
+    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "help" };
     private static readonly IReadOnlySet<string> NoFlags = new HashSet<string> { "help" };
 
     /// <summary>The order Esc goes round the setups, as in the menu.</summary>
@@ -108,9 +108,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
         Options, for this game only (they beat the config file):
         {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
-          --no-sound       Turn the sound effects off
 
-        In the game: arrow keys or WASD steer, Esc or Q quits.
+        In the game: the arrow keys steer.
         In the menu and the setups, Esc goes on to the next setup. With a mode flag it leaves instead.
         """;
 
@@ -298,7 +297,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
                 throw new UsageException(e.Message.Replace(setting.Name, "--" + setting.Name, StringComparison.Ordinal));
             }
         }
-        Sounds.Enable(!args.Flags.Contains("no-sound") && config.Sound != false);
+        Sounds.Enable(config.Sound != false);
 
         if (!Terminal.IsInteractive)
         {
@@ -358,52 +357,50 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
     /// <summary>
     /// The settings to play with, or null when the player left. With no mode the menu comes first, once.
-    /// Esc goes round the setups (manual, typing, voice), and the chat is kept while it does. A mode given as a flag is left by Esc.
+    /// Esc goes round the setups (manual, typing, voice), and each one starts afresh. A mode given as a flag is left by Esc.
     /// </summary>
     private static async Task<GameSettings?> SetUpAsync(SetupMode? flag, Services services, GameSettings defaults)
     {
         var mode = flag ?? Menu.Choose(services);
         var asked = true; // the first mode was asked for, so a missing key is an error; going round, a mode without a key is skipped
-        var chat = new Lazy<ChatbotTab>(() => new ChatbotTab(services, defaults));
-        try
+        while (true)
         {
-            while (true)
+            if (Missing(mode, services) is { } problem)
             {
-                if (Missing(mode, services) is { } problem)
+                if (asked)
                 {
-                    if (asked)
-                    {
-                        throw new ConfigException(problem);
-                    }
-                    mode = Modes[(Array.IndexOf(Modes, mode) + 1) % Modes.Length];
-                    continue;
+                    throw new ConfigException(problem);
                 }
-                asked = false;
-                var settings = mode switch
-                {
-                    SetupMode.Manual => ManualSetupScreen.Show(defaults),
-                    SetupMode.AiText => await chat.Value.Run(voiceMode: false),
-                    _ => await chat.Value.Run(voiceMode: true),
-                };
-                if (settings != null)
-                {
-                    return settings;
-                }
-                if (flag != null)
-                {
-                    return null;
-                }
-                mode = Modes[(Array.IndexOf(Modes, mode) + 1) % Modes.Length];
-                Sounds.pickSound.Play();
+                mode = Next(mode);
+                continue;
             }
-        }
-        finally
-        {
-            if (chat.IsValueCreated)
+            asked = false;
+            var settings = mode switch
             {
-                chat.Value.Dispose();
+                SetupMode.Manual => ManualSetupScreen.Show(defaults, leavesOnEsc: flag != null),
+                SetupMode.AiText => await ChatAsync(services, defaults, voiceMode: false),
+                _ => await ChatAsync(services, defaults, voiceMode: true),
+            };
+            if (settings != null)
+            {
+                return settings;
             }
+            if (flag != null)
+            {
+                return null;
+            }
+            mode = Next(mode);
+            Sounds.pickSound.Play();
         }
+    }
+
+    private static SetupMode Next(SetupMode mode) => Modes[(Array.IndexOf(Modes, mode) + 1) % Modes.Length];
+
+    /// <summary>A chat that starts afresh and is gone when the player leaves it.</summary>
+    private static async Task<GameSettings?> ChatAsync(Services services, GameSettings defaults, bool voiceMode)
+    {
+        using var chat = new ChatbotTab(services, defaults);
+        return await chat.Run(voiceMode);
     }
 
     /// <summary>What is missing to use the setup, or null when it can be used.</summary>

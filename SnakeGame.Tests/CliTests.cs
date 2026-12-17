@@ -56,7 +56,6 @@ public sealed class CliTests : IDisposable
         Assert.Contains("--manual", text);
         Assert.Contains("--ai-typing", text);
         Assert.Contains("--ai-voice", text);
-        Assert.Contains("--no-sound", text);
         foreach (var setting in Setting.All.Where(s => s.IsGame))
         {
             Assert.Contains($"--{setting.Name}", text);

@@ -33,7 +33,7 @@ snake-game play --ai-typing         # describe the game you want
 
 ## Features
 
-- Keyboard-only gameplay in the terminal (arrow keys or WASD, Esc to quit), on Windows, macOS and Linux
+- Keyboard-only gameplay in the terminal (arrow keys; Ctrl+C quits), on Windows, macOS and Linux
 - Three ways to set up a game: by hand (`--manual`), an AI chat (`--ai-typing`) or talking to it (`--ai-voice`), or pick in the menu
 - AI setup is a chat that asks about what is still open; the game starts by itself once all six topics are settled
 - Voice: the microphone is always open, you speak, pause, and Snake answers aloud (OpenRouter free models `fish-audio/transcribe-2-pro:free` and `fish-audio/s3-pro:free` with the same OpenRouter key, or ElevenLabs when its key is set)
@@ -68,7 +68,7 @@ snake-game help
 
 Without installing: `dotnet run --project SnakeGame -- play`. Tests: `dotnet test`.
 
-Needs a terminal of about 80 x 24 characters or more (more for bigger boards) with colors and emoji.
+Needs a terminal of about 80 x 23 characters or more (more for bigger boards) with colors and emoji.
 Sound effects use the system's player: built in on Windows, `afplay` on macOS, `paplay`, `aplay` or `ffplay` on Linux. Without one the game is silent.
 
 ## Commands
@@ -90,7 +90,6 @@ snake-game set openrouter-api-key       # asked for, so it stays out of your she
 snake-game set openrouter-model google/gemini-3.1-flash-lite
 snake-game set speed medium             # a default for every game
 snake-game play --speed slow --fruits 1 # for this game only
-snake-game play --no-sound
 ```
 
 ### Config file

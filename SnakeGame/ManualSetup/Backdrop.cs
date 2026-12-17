@@ -357,7 +357,7 @@ namespace SnakeGame
         {
             // Forest
             (SnakeColor.Green, BoardStyle.Dim) => new Palette(
-                "04140c", "0e2e22", "d8f0d0", "173f2b", "173f2b", "123824",
+                "04140c", "0e2e22", "d8f0d0", "10301f", "10301f", "123824",
                 "1a4a2c", "2c6e40", "3a2a1f", "1c4426", "0a1a0f", "f2e27a", true),
             (SnakeColor.Green, BoardStyle.Normal) => new Palette(
                 "193a46", "8aa05c", "f4e9a8", "2f5a3c", "2f5a3c", "2a6a3a",

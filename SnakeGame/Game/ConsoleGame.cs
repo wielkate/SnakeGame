@@ -27,7 +27,6 @@ namespace SnakeGame
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
         private int scoreTop;
         private int panelBottom; // kept for the panel's layout
-        private bool quit;
 
         internal ConsoleGame(GameSettings settings)
         {
@@ -41,7 +40,7 @@ namespace SnakeGame
 
         /// <summary>The columns and rows the screen needs for these settings.</summary>
         internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
-            ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 24)); // the panel with the big score is 24 rows tall
+            ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 23)); // the panel with the big score is 23 rows tall
 
         // Light green at the top of the big score, darker towards the bottom
         private static readonly string[] ScoreGradient = { SHIMMER_BRIGHT, RAIN_HEAD, "9ddfaa", SHIMMER_SOFT, "7fbf8a", "6fae7c", GREEN };
@@ -58,10 +57,6 @@ namespace SnakeGame
             while (!game.IsOver)
             {
                 direction = ReadDirection(direction);
-                if (quit)
-                {
-                    return false;
-                }
                 var tail = game.Snake.Last();
                 var oldHead = game.Head;
                 var result = game.Tick(direction);
@@ -102,28 +97,21 @@ namespace SnakeGame
             return false;
         }
 
-        private Direction ReadDirection(Direction current)
+        private static Direction ReadDirection(Direction current)
         {
             // Several keys can wait when the snake is slow: the last turn wins
             while (Console.KeyAvailable)
             {
                 current = Console.ReadKey(true).Key switch
                 {
-                    ConsoleKey.LeftArrow or ConsoleKey.A => Direction.Left,
-                    ConsoleKey.RightArrow or ConsoleKey.D => Direction.Right,
-                    ConsoleKey.UpArrow or ConsoleKey.W => Direction.Up,
-                    ConsoleKey.DownArrow or ConsoleKey.S => Direction.Down,
-                    ConsoleKey.Escape or ConsoleKey.Q => Quit(current),
+                    ConsoleKey.LeftArrow => Direction.Left,
+                    ConsoleKey.RightArrow => Direction.Right,
+                    ConsoleKey.UpArrow => Direction.Up,
+                    ConsoleKey.DownArrow => Direction.Down,
                     _ => current,
                 };
             }
 
-            return current;
-        }
-
-        private Direction Quit(Direction current)
-        {
-            quit = true;
             return current;
         }
 
@@ -177,8 +165,7 @@ namespace SnakeGame
             }
 
             row++;
-            WritePanelLine(row++, "Arrows/WASD steer", MUTED);
-            WritePanelLine(row++, "Esc quits", MUTED);
+            WritePanelLine(row++, "Arrows Steer", MUTED);
             panelBottom = row;
         }
 
