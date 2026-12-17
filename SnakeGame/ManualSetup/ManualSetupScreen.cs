@@ -13,6 +13,7 @@ namespace SnakeGame
     {
         private const int Gap = 2;
         private const int FooterRows = 2; // a blank line and the key hints
+        private const int HeaderRows = 2; // the title and a blank line
         private const int RowHeight = 3;
         private const int PollMilliseconds = 10;
 
@@ -35,7 +36,7 @@ namespace SnakeGame
             listWidth = roomy ? 44 : 36;
             previewWidth = roomy ? 54 : 42;
             left = Math.Max(0, (Console.WindowWidth - ScreenWidth) / 2);
-            top = Math.Max(0, (Console.WindowHeight - BoxHeight - FooterRows) / 2);
+            top = Math.Max(0, (Console.WindowHeight - HeaderRows - BoxHeight - FooterRows) / 2) + HeaderRows;
         }
 
         private static int BoxHeight => (rows.Length * RowHeight) + 1; // one blank line between the groups
@@ -46,12 +47,17 @@ namespace SnakeGame
 
         internal static GameSettings Show()
         {
-            new ManualSetupScreen().Run();
+            // Esc goes on to the next setup mode, without settings
+            if (!new ManualSetupScreen().Run())
+            {
+                return null;
+            }
             selectSound.PlaySync();
             return settings;
         }
 
-        private void Run()
+        /// <summary>True to play with the settings, false to go back to the menu.</summary>
+        private bool Run()
         {
             Console.CursorVisible = false;
             preview = new BoardPreview(settings);
@@ -67,7 +73,11 @@ namespace SnakeGame
                     var key = Console.ReadKey(true).Key;
                     if (key == ConsoleKey.Enter)
                     {
-                        return;
+                        return true;
+                    }
+                    if (key == ConsoleKey.Escape)
+                    {
+                        return false;
                     }
                     HandleKey(key);
                 }
@@ -100,9 +110,6 @@ namespace SnakeGame
                     break;
                 case ConsoleKey.RightArrow:
                     ChangeValue(1);
-                    break;
-                case ConsoleKey.R:
-                    settings = new GameSettings();
                     break;
                 default:
                     return;
@@ -145,13 +152,14 @@ namespace SnakeGame
         /// <summary>Draws everything that never changes.</summary>
         private void DrawFrame()
         {
+            Write(left, top - HeaderRows, Text("SNAKE", RAIN_HEAD) + Text("  Manual setup", BROWN));
             DrawBox(PreviewLeft, top, previewWidth, BoxHeight, PLATE_BORDER, BACKGROUND_GREEN);
 
             Write(left, top + BoxHeight + 1,
                 Text("↑↓", RAIN_HEAD) + Text(" choose   ", GREY) +
                 Text("←→", RAIN_HEAD) + Text(" change   ", GREY) +
-                Text("R", RAIN_HEAD) + Text(" discard   ", GREY) +
-                Text("ENTER", RAIN_HEAD) + Text(" play", GREY));
+                Text("Esc", RAIN_HEAD) + Text(" next mode   ", GREY) +
+                Text("Enter", RAIN_HEAD) + Text(" play", GREY));
         }
 
         private void DrawRows()

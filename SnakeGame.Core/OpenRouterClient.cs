@@ -53,8 +53,18 @@ public sealed class OpenRouterClient
         "There are six topics: speed, snake color, board style, number of fruits, board size (height and width) and number of obstacles. " +
         "Put a setting in your answer only when the player has stated or changed it, or asked you to choose it. " +
         "Never fill in a setting the player has not talked about. A square board has equal height and width. " +
+        $"The game accepts a board {GameSettings.HeightRange.Min} to {GameSettings.HeightRange.Max} high and " +
+        $"{GameSettings.WidthRange.Min} to {GameSettings.WidthRange.Max} wide, {GameSettings.FruitsRange.Min} to {GameSettings.FruitsRange.Max} fruits " +
+        $"and {GameSettings.ObstaclesRange.Min} to {GameSettings.ObstaclesRange.Max} obstacles. " +
+        $"The smallest board is {GameSettings.HeightRange.Min} by {GameSettings.WidthRange.Min}. When the player asks for more or less, " +
+        "give the nearest number the game accepts, in your answer and in your reply, and never name a size or number outside these ranges. " +
+        "Zero is an answer too: when the player wants no obstacles, put obstaclesNumber 0 in your answer. " +
+        "Settings go only into the JSON fields (speed, snakeColor, boardColor, boardHeight, boardWidth, fruitsNumber, obstaclesNumber), never into the reply text: " +
+        "the reply is read aloud, so it never contains field names, brackets or code. " +
+        "A setting is set only when its field is in your answer or in the list the game gives you below: never say that something is set " +
+        "unless you filled its field in this very turn or it is in that list. " +
         "In reply, confirm briefly and ask about at most two topics that are still open. " +
-        "When all six are settled, say the game is ready. " +
+        "Say the game is ready only when nothing is left open after this answer. " +
         "Reply in plain text of at most two short sentences. Stick to setting up the game.";
 
     private static readonly object ChatSchema = new
@@ -108,14 +118,15 @@ public sealed class OpenRouterClient
     /// Answers the last message of a setup chat. <paramref name="history"/> holds the whole chat so far and ends with the player.
     /// Throws like <see cref="GetSettingsAsync"/>, and also when the answer has no reply to show.
     /// </summary>
-    public async Task<ChatReply> ChatAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default) =>
-        (await ChatWithUsageAsync(history, cancellationToken)).Reply;
+    /// <param name="settled">What the game has settled so far, told to the model so it cannot claim more than is set.</param>
+    public async Task<ChatReply> ChatAsync(IReadOnlyList<ChatTurn> history, SettingsDraft? settled = null, CancellationToken cancellationToken = default) =>
+        (await ChatWithUsageAsync(history, settled, cancellationToken)).Reply;
 
     /// <summary>Same as <see cref="ChatAsync"/>, and also reports the tokens used.</summary>
-    public async Task<OpenRouterChatResult> ChatWithUsageAsync(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken = default)
+    public async Task<OpenRouterChatResult> ChatWithUsageAsync(IReadOnlyList<ChatTurn> history, SettingsDraft? settled = null, CancellationToken cancellationToken = default)
     {
         var messages = history.Select(turn => Message(turn.FromPlayer ? "user" : "assistant", turn.Text)).ToArray();
-        var body = await PostAsync(Payload(ChatInstructions, messages, "setup_chat_reply", ChatSchema), cancellationToken);
+        var body = await PostAsync(Payload($"{ChatInstructions} {(settled ?? new SettingsDraft()).Describe()}", messages, "setup_chat_reply", ChatSchema), cancellationToken);
         var reply = ChatReply.Parse(ReadText(body));
         var (prompt, output, thoughts) = ReadUsage(body);
         return new OpenRouterChatResult(reply, prompt, output, thoughts);

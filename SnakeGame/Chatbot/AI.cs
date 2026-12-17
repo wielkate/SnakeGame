@@ -12,7 +12,7 @@ namespace SnakeGame
         private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
 
         /// <summary>Returns the model's answer to the chat so far, or throws if OpenRouter can't be reached.</summary>
-        internal static Task<ChatReply> Chat(IReadOnlyList<ChatTurn> history, CancellationToken cancellationToken)
+        internal static Task<ChatReply> Chat(IReadOnlyList<ChatTurn> history, SettingsDraft settled, CancellationToken cancellationToken)
         {
             var key = Environment.GetEnvironmentVariable("OPENROUTER_API_KEY");
             if (string.IsNullOrWhiteSpace(key))
@@ -26,7 +26,7 @@ namespace SnakeGame
                 model = OpenRouterClient.DefaultModel;
             }
 
-            return new OpenRouterClient(client, key, model).ChatAsync(history, cancellationToken);
+            return new OpenRouterClient(client, key, model).ChatAsync(history, settled, cancellationToken);
         }
     }
 }

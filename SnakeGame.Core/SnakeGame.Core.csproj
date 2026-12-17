@@ -6,4 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SnakeGame.Tests" />
+  </ItemGroup>
+
 </Project>

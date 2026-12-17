@@ -41,7 +41,7 @@ internal static partial class ChatRunner
             for (; turn < c.Turns.Length; turn++)
             {
                 history.Add(new ChatTurn(true, c.Turns[turn]));
-                var result = await client.ChatWithUsageAsync(history, cancellationToken);
+                var result = await client.ChatWithUsageAsync(history, draft, cancellationToken);
 
                 history.Add(new ChatTurn(false, result.Reply.Raw));
                 draft = draft.Merge(result.Reply.Settings);
