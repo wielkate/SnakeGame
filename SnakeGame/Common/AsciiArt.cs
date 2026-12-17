@@ -1,25 +1,30 @@
-using System.Linq;
-using Figgle;
+namespace SnakeGame;
 
-namespace SnakeGame
+/// <summary>Big digits for the score, drawn with block characters.</summary>
+internal static class AsciiArt
 {
-    /// <summary>Banner text made with Figgle.</summary>
-    internal static class AsciiArt
+    private static readonly string[][] Digits =
     {
-        /// <summary>Renders the text as lines without blank lines, trailing spaces or a shared left indent.</summary>
-        internal static string[] Render(string text)
+        new[] { "█▀▀█", "█  █", "█▄▄█" },
+        new[] { " ▄█ ", "  █ ", " ▄█▄" },
+        new[] { "▀▀▀█", "▄▀▀ ", "█▄▄▄" },
+        new[] { "▀▀▀█", " ▀▀█", "▄▄▄█" },
+        new[] { "█  █", "█▄▄█", "   █" },
+        new[] { "█▀▀▀", "▀▀▀█", "▄▄▄█" },
+        new[] { "█▀▀▀", "█▀▀█", "█▄▄█" },
+        new[] { "▀▀▀█", "  █▀", " █  " },
+        new[] { "█▀▀█", "█▀▀█", "█▄▄█" },
+        new[] { "█▀▀█", "▀▀▀█", "▄▄▄█" },
+    };
+
+    /// <summary>Renders a number as three rows of block characters, one blank row above and below.</summary>
+    internal static string[] Render(string number)
+    {
+        var rows = new string[3];
+        for (var row = 0; row < 3; row++)
         {
-            var lines = FiggleFonts.Colossal.Render(text)
-                .Split('\n')
-                .Select(line => line.TrimEnd())
-                .Where(line => line.Length > 0)
-                .ToArray();
-            var indent = lines.Min(line => line.Length - line.TrimStart().Length);
-            var width = lines.Max(line => line.Length);
-            return lines.Select(line => line.Substring(indent).PadRight(width - indent))
-            .Prepend("")
-            .Append("")
-            .ToArray();
+            rows[row] = string.Join(" ", number.Where(char.IsAsciiDigit).Select(digit => Digits[digit - '0'][row]));
         }
+        return rows.Prepend("").Append("").ToArray();
     }
 }

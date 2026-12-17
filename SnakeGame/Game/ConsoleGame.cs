@@ -1,8 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using Pastel;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
@@ -27,7 +26,8 @@ namespace SnakeGame
         private readonly Game game;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
         private int scoreTop;
-        private int panelBottom;
+        private int panelBottom; // kept for the panel's layout
+        private bool quit;
 
         internal ConsoleGame(GameSettings settings)
         {
@@ -38,6 +38,10 @@ namespace SnakeGame
         }
 
         private int PanelLeft => (settings.BoardWidth * 2) + PanelGap;
+
+        /// <summary>The columns and rows the screen needs for these settings.</summary>
+        internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
+            ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 22));
 
         /// <summary>Plays one round and returns true when the player wants another one.</summary>
         internal bool Play()
@@ -51,6 +55,10 @@ namespace SnakeGame
             while (!game.IsOver)
             {
                 direction = ReadDirection(direction);
+                if (quit)
+                {
+                    return false;
+                }
                 var tail = game.Snake.Last();
                 var oldHead = game.Head;
                 var result = game.Tick(direction);
@@ -91,21 +99,29 @@ namespace SnakeGame
             return false;
         }
 
-        private static Direction ReadDirection(Direction current)
+        private Direction ReadDirection(Direction current)
         {
-            if (!Console.KeyAvailable)
+            // Several keys can wait when the snake is slow: the last turn wins
+            while (Console.KeyAvailable)
             {
-                return current;
+                current = Console.ReadKey(true).Key switch
+                {
+                    ConsoleKey.LeftArrow or ConsoleKey.A => Direction.Left,
+                    ConsoleKey.RightArrow or ConsoleKey.D => Direction.Right,
+                    ConsoleKey.UpArrow or ConsoleKey.W => Direction.Up,
+                    ConsoleKey.DownArrow or ConsoleKey.S => Direction.Down,
+                    ConsoleKey.Escape or ConsoleKey.Q => Quit(current),
+                    _ => current,
+                };
             }
 
-            return Console.ReadKey(true).Key switch
-            {
-                ConsoleKey.LeftArrow => Direction.Left,
-                ConsoleKey.RightArrow => Direction.Right,
-                ConsoleKey.UpArrow => Direction.Up,
-                ConsoleKey.DownArrow => Direction.Down,
-                _ => current,
-            };
+            return current;
+        }
+
+        private Direction Quit(Direction current)
+        {
+            quit = true;
+            return current;
         }
 
         private void DrawBoard()
@@ -158,7 +174,8 @@ namespace SnakeGame
             }
 
             row++;
-            WritePanelLine(row++, "Arrows Steer", MUTED);
+            WritePanelLine(row++, "Arrows/WASD steer", MUTED);
+            WritePanelLine(row++, "Esc quits", MUTED);
             panelBottom = row;
         }
 
@@ -310,6 +327,11 @@ namespace SnakeGame
                 }
                 cursorOn = true;
                 key = Console.ReadKey(true).Key;
+                if (key == ConsoleKey.Escape || key == ConsoleKey.Q)
+                {
+                    selected = 1;
+                    break;
+                }
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
                     pickSound.Play();
@@ -319,11 +341,6 @@ namespace SnakeGame
             while (key != ConsoleKey.Enter);
 
             gameOverSound.Stop();
-            if (selected == 1)
-            {
-                Console.SetCursorPosition(0, Math.Max(settings.BoardHeight, panelBottom) + 1);
-                Console.CursorVisible = true;
-            }
             return selected == 0;
         }
 

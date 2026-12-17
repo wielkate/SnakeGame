@@ -16,6 +16,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\SnakeGame.Core\SnakeGame.Core.csproj" />
+    <ProjectReference Include="..\SnakeGame\SnakeGame.csproj" />
     <ProjectReference Include="..\evals\SnakeGame.Evals.csproj" />
   </ItemGroup>
 

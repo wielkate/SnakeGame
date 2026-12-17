@@ -76,9 +76,10 @@ public sealed record SettingsDraft
     }
 
     /// <summary>Playable settings: open topics get the defaults and numbers are kept in range.</summary>
-    public GameSettings ToSettings()
+    /// <param name="defaults">What open topics get. The game's own defaults when null.</param>
+    public GameSettings ToSettings(GameSettings? defaults = null)
     {
-        var defaults = new GameSettings();
+        defaults ??= new GameSettings();
         return new GameSettings
         {
             SnakeColor = SnakeColor ?? defaults.SnakeColor,
