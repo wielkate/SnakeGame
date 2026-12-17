@@ -42,7 +42,7 @@ snake-game play --ai-typing         # describe the game you want
 
 ## Tech stack
 
-- **Language:** C# (.NET 10); NAudio is the only package in the game itself, and only Windows uses it
+- **Language:** C# (.NET 10); Figgle (the big title and score) and NAudio (voice on Windows only) are the packages in the game itself
 - **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-2.5-flash-lite`)
 - **Voice:** the Windows audio drivers through [NAudio](https://github.com/naudio/NAudio) on Windows (nothing to install), [ffmpeg](https://ffmpeg.org) on macOS and Linux
 - **Tests:** xunit
@@ -68,7 +68,7 @@ snake-game help
 
 Without installing: `dotnet run --project SnakeGame -- play`. Tests: `dotnet test`.
 
-Needs a terminal of about 80 x 22 characters or more (more for bigger boards) with colors and emoji.
+Needs a terminal of about 80 x 24 characters or more (more for bigger boards) with colors and emoji.
 Sound effects use the system's player: built in on Windows, `afplay` on macOS, `paplay`, `aplay` or `ffplay` on Linux. Without one the game is silent.
 
 ## Commands

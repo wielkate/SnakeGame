@@ -41,7 +41,7 @@ namespace SnakeGame
 
         /// <summary>The columns and rows the screen needs for these settings.</summary>
         internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
-            ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 22));
+            ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 24)); // the panel with the big score is 24 rows tall
 
         // Light green at the top of the big score, darker towards the bottom
         private static readonly string[] ScoreGradient = { SHIMMER_BRIGHT, RAIN_HEAD, "9ddfaa", SHIMMER_SOFT, "7fbf8a", "6fae7c", GREEN };
@@ -202,11 +202,10 @@ namespace SnakeGame
         /// <param name="flash">How many moves of blinking are left, 0 for none.</param>
         private int DrawScore(int flash)
         {
-            // Three digits (the board has fewer than 1000 cells) are 20 columns wide, and the panel has 26
-            var lines = AsciiArt.Render(game.Score.ToString(), padded: false);
+            var lines = AsciiArt.Render(game.Score.ToString());
             for (var i = 0; i < lines.Length; i++)
             {
-                var color = flash == 0 ? ScoreGradient[Math.Min(i, ScoreGradient.Length - 1)]
+                var color = flash == 0 ? ScoreGradient[AsciiArt.GradientIndex(i, lines.Length, ScoreGradient.Length)]
                     : flash % 2 == 0 ? SHIMMER_BRIGHT : LIVE_GREEN;
                 WritePanelLine(scoreTop + i, lines[i], color);
             }

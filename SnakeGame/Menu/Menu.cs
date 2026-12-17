@@ -148,7 +148,7 @@ internal static class Menu
 
     private static void DisplayPlate()
     {
-        var lines = titleLines = AsciiArt.Render("SNAKE", gap: 2);
+        var lines = titleLines = AsciiArt.Render("S N A K E");
         var artWidth = lines.Max(line => line.Length);
         var menuWidth = modes.Max(mode => MenuText(mode, false).Length) + 1;
 
@@ -187,7 +187,7 @@ internal static class Menu
         for (var i = 0; i < titleLines.Length; i++)
         {
             var text = PadCenter(titleLines[i], innerWidth);
-            var row = Math.Clamp(i - 1, 0, TitleGradient.Length - 1); // the blank row above is not part of the letters
+            var row = AsciiArt.GradientIndex(i, titleLines.Length, TitleGradient.Length);
             var line = new StringBuilder();
             for (var start = 0; start < text.Length;)
             {

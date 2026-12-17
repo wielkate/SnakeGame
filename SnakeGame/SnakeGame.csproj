@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- The microphone and speakers on Windows, so voice needs no ffmpeg there. Not used on macOS and Linux. -->
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <!-- The big title and score, as before -->
+    <PackageReference Include="Figgle" Version="0.5.1" />
   </ItemGroup>
 
   <ItemGroup>
