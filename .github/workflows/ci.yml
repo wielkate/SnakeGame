@@ -10,7 +10,12 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: windows-latest
+    # The CLI runs on all three systems, so it is built and tested on all three
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -18,3 +23,7 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build SnakeGame.sln --configuration Release
       - run: dotnet test SnakeGame.sln --configuration Release --no-build
+      - name: Smoke test the command line
+        run: dotnet run --project SnakeGame --configuration Release --no-build -- help
+      - name: Pack as a dotnet tool
+        run: dotnet pack SnakeGame --configuration Release --no-build --output nupkg

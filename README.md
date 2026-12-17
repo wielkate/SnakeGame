@@ -3,7 +3,12 @@
 ![CI](https://github.com/wielkate/SnakeGame/actions/workflows/ci.yml/badge.svg)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON output, alongside manual configuration.
+A C# (.NET 10) command-line Snake game for Windows, macOS and Linux, with AI-assisted setup via structured JSON output, alongside plain command-line options.
+
+```bash
+snake-game set openrouter-api-key   # once, the key is asked for
+snake-game play --ai-typing         # describe the game you want
+```
 
 > *"Hi, I think I am great at Snake Game, so I want to play a hard level - fast with minimal numbers of fruits. I really like boa. I don't care about board style but make it horizontal"*
 > 
@@ -28,41 +33,101 @@ A C# (.NET 10) console Snake game with AI-assisted setup via structured JSON out
 
 ## Features
 
-- Keyboard-only console gameplay
-- AI setup as a chat that asks about what is still open (the game starts by itself once all six topics are settled), or manual setup (fruits, obstacles, board theme, snake color, speed)
-- Voice in the menu: the menu has three setups (Manual, AI setup - text mode, AI setup - voice mode). The plate is alone while the intro plays; when it ends, Snake asks aloud and the options appear as it starts to speak. Snake asks how you want to set up the game and opens the one you name; any key takes over, and without a voice key the menu stays silent. After that the menu is gone: Esc goes round the three setups.
-- Voice in the AI chat: the voice mode opens with Snake greeting you aloud (Esc goes on to the next setup mode; the chat stays as it was when you come back). On the voice screen the microphone is always open: speak, pause, and Snake answers aloud while green bars move like a sound recording (a single line while you speak) and only the newest text is shown (OpenRouter free models `fish-audio/transcribe-2-pro:free` and `fish-audio/s3-pro:free`, same `OPENROUTER_API_KEY`; set `ELEVENLABS_API_KEY` to use ElevenLabs instead, with optional `ELEVENLABS_STT_MODEL`, `ELEVENLABS_TTS_MODEL` and `ELEVENLABS_VOICE_ID`)
+- Keyboard-only gameplay in the terminal (arrow keys; Ctrl+C quits), on Windows, macOS and Linux
+- Three ways to set up a game: by hand (`--manual`), an AI chat (`--ai-typing`) or talking to it (`--ai-voice`), or pick in the menu
+- AI setup is a chat that asks about what is still open; the game starts by itself once all six topics are settled
+- Voice: the microphone is always open, you speak, pause, and Snake answers aloud (OpenRouter free models `fish-audio/transcribe-2-pro:free` and `fish-audio/s3-pro:free` with the same OpenRouter key, or ElevenLabs when its key is set)
+- Keys, models and your favorite game settings are saved once in a config file
 - Sound effects, random food and obstacles spawning, and score tracking
 
 ## Tech stack
 
-- **Language:** C# (.NET 10)
+- **Language:** C# (.NET 10); Figgle (the big title and score) and NAudio (voice on Windows only) are the packages in the game itself
 - **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-2.5-flash-lite`)
-- **Libraries:** Figgle (ASCII art banners), Pastel (colored console text)
-- **Tests:** xUnit
-- **IDE:** Visual Studio
+- **Voice:** the Windows audio drivers through [NAudio](https://github.com/naudio/NAudio) on Windows (nothing to install), [ffmpeg](https://ffmpeg.org) on macOS and Linux
+- **Tests:** xunit
 
 ## Project structure
 
-- `SnakeGame.Core`: game rules, settings validation and the OpenRouter client (the only network access), with no console
-- `SnakeGame`: the Windows console app
-- `SnakeGame.Tests`: xUnit tests for the core and the eval tooling
+- `SnakeGame.Core`: game rules, settings validation and the OpenRouter and speech clients (the only network access), with no console
+- `SnakeGame`: the `snake-game` command-line program: commands, config file, the menu and setup screens, and the terminal game
+- `SnakeGame.Tests`: xunit tests for the core, the command line and the eval tooling
 - `evals`: scores settings extraction against the real OpenRouter API, both one-shot descriptions and scripted multi-turn setup chats
 
 ## Installation
 
-Requires Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/wielkate/SnakeGame.git
-dotnet run --project SnakeGame
-dotnet test
+cd SnakeGame
+dotnet pack SnakeGame --configuration Release --output nupkg
+dotnet tool install --global --add-source ./nupkg SnakeGame
+snake-game help
 ```
 
-```powershell
-$env:OPENROUTER_API_KEY = "your-key"
-$env:OPENROUTER_MODEL = "google/gemini-3.1-flash-lite"   # optional, any OpenRouter model id that supports structured outputs
+Without installing: `dotnet run --project SnakeGame -- play`. Tests: `dotnet test`.
+
+Needs a terminal of about 80 x 23 characters or more (more for bigger boards) with colors and emoji.
+Sound effects use the system's player: built in on Windows, `afplay` on macOS, `paplay`, `aplay` or `ffplay` on Linux. Without one the game is silent.
+
+## Commands
+
+| Command                | What it does                                                         |
+|------------------------|----------------------------------------------------------------------|
+| `snake-game play`              | Opens the menu (rain): choose manual, AI by typing or AI by voice |
+| `snake-game play --manual`     | Sets the game up by hand, with a board preview                    |
+| `snake-game play --ai-typing`  | Sets it up by chatting with the AI                                |
+| `snake-game play --ai-voice`   | Sets it up by talking (macOS and Linux need ffmpeg too)           |
+| `snake-game set <name> [value]`| Saves a setting in the config file                                |
+| `snake-game config [path]`     | Shows every setting, where its value comes from, and the file     |
+| `snake-game help [command]`    | Help                                                              |
+
+After the setup a loading screen comes, then the game. In the menu and the setups Esc goes on to the next setup; with a mode flag Esc leaves.
+
+```bash
+snake-game set openrouter-api-key       # asked for, so it stays out of your shell history
+snake-game set openrouter-model google/gemini-3.1-flash-lite
+snake-game set speed medium             # a default for every game
+snake-game play --speed slow --fruits 1 # for this game only
 ```
+
+### Config file
+
+The first run creates `config.toml` with the defaults, in four parts. Edit it by hand or with `snake-game set`:
+
+```toml
+# global game settings
+speed = "fast"
+snake-color = "green"
+board = "dim"
+height = 20
+width = 25
+fruits = 5
+obstacles = 5
+
+# API Keys
+openrouter-api-key = ""
+elevenlabs-api-key = ""
+
+# models
+openrouter-model = "google/gemini-2.5-flash-lite"
+openrouter-stt-model = "fish-audio/transcribe-2-pro:free"
+openrouter-tts-model = "fish-audio/s3-pro:free"
+elevenlabs-stt-model = "scribe_v2"
+elevenlabs-tts-model = "eleven_flash_v2_5"
+
+# other
+sound = true
+elevenlabs-voice = "JBFqnCBsd6RMkjVDRZzb"
+microphone = ""
+```
+
+Game options for `play` are `--speed`, `--snake-color`, `--board`, `--height`, `--width`, `--fruits`, `--obstacles`. An empty value means not set.
+
+The file is `%APPDATA%\snakegame\config.toml` on Windows and `~/.config/snakegame/config.toml` elsewhere (`snake-game config path` prints it; `SNAKE_CONFIG` moves it). It holds your keys, so on macOS and Linux only you can read it. Environment variables beat the file: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_STT_MODEL`, `OPENROUTER_TTS_MODEL`, `ELEVENLABS_API_KEY`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_VOICE_ID`. Every model has a default, so the file always shows what is used; OpenRouter's two speech models are used unless the ElevenLabs key is set.
+
+On Windows voice mode uses the system's own audio, so nothing needs installing. On macOS and Linux the microphone is read through ffmpeg. If it picks the wrong one: `snake-game set microphone <name>` (part of the device name or its number on Windows, a PulseAudio source on Linux, a device index on macOS). If the microphone fails, the chat goes on by typing.
 
 ## AI evals
 

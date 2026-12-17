@@ -1,6 +1,6 @@
+#nullable disable
 using System;
 using System.Text;
-using Pastel;
 
 namespace SnakeGame
 {

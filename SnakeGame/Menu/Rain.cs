@@ -1,6 +1,6 @@
+#nullable disable
 using System;
 using System.Drawing;
-using Pastel;
 using static SnakeGame.Colors;
 
 namespace SnakeGame

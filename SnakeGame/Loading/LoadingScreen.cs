@@ -1,10 +1,10 @@
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using Pastel;
 using static SnakeGame.Colors;
 
 namespace SnakeGame
@@ -45,6 +45,18 @@ namespace SnakeGame
             ['N'] = new[] { "X...X", "XX..X", "X.X.X", "X..XX", "X...X" },
             ['G'] = new[] { ".XXXX", "X....", "X..XX", "X...X", ".XXXX" },
         };
+
+        private const string Fact = "Nokia made Snake famous by preloading it on the Nokia 6110 in 1997.";
+
+        /// <summary>The loading screen as the game shows it between setup and play. The settings are not needed yet.</summary>
+        internal static void Show(SnakeGame.Core.GameSettings settings)
+        {
+            Console.CursorVisible = false;
+            Sounds.countdownSound.Play();
+            Terminal.Clear(BACKGROUND_GREEN);
+            Run(Fact);
+            Sounds.countdownSound.Stop();
+        }
 
         /// <summary>Runs the loading animation from 0 to 100 percent. The console must already be cleared.</summary>
         internal static void Run(string fact)

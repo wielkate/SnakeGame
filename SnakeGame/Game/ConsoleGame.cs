@@ -1,8 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using Pastel;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
@@ -14,7 +13,7 @@ namespace SnakeGame
     {
         private const int PanelWidth = 26;
         private const int PanelGap = 3;
-        private const int FlashTicks = 3;
+        private const int FlashTicks = 6; // the score blinks this many moves after a fruit
         private const int OverWidth = 30; // as wide as the smallest board
         private const int OverHeight = 11;
         private const int CursorFrameMilliseconds = 50;
@@ -27,7 +26,7 @@ namespace SnakeGame
         private readonly Game game;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
         private int scoreTop;
-        private int panelBottom;
+        private int panelBottom; // kept for the panel's layout
 
         internal ConsoleGame(GameSettings settings)
         {
@@ -38,6 +37,13 @@ namespace SnakeGame
         }
 
         private int PanelLeft => (settings.BoardWidth * 2) + PanelGap;
+
+        /// <summary>The columns and rows the screen needs for these settings.</summary>
+        internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
+            ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 23)); // the panel with the big score is 23 rows tall
+
+        // Light green at the top of the big score, darker towards the bottom
+        private static readonly string[] ScoreGradient = { SHIMMER_BRIGHT, RAIN_HEAD, "9ddfaa", SHIMMER_SOFT, "7fbf8a", "6fae7c", GREEN };
 
         /// <summary>Plays one round and returns true when the player wants another one.</summary>
         internal bool Play()
@@ -72,12 +78,12 @@ namespace SnakeGame
                 {
                     pickSound.Play();
                     DrawNewFruit();
-                    DrawScore(true);
                     flash = FlashTicks;
+                    DrawScore(flash);
                 }
-                else if (flash > 0 && --flash == 0)
+                else if (flash > 0)
                 {
-                    DrawScore(false);
+                    DrawScore(--flash);
                 }
 
                 if (result == TickResult.Won)
@@ -93,19 +99,20 @@ namespace SnakeGame
 
         private static Direction ReadDirection(Direction current)
         {
-            if (!Console.KeyAvailable)
+            // Several keys can wait when the snake is slow: the last turn wins
+            while (Console.KeyAvailable)
             {
-                return current;
+                current = Console.ReadKey(true).Key switch
+                {
+                    ConsoleKey.LeftArrow => Direction.Left,
+                    ConsoleKey.RightArrow => Direction.Right,
+                    ConsoleKey.UpArrow => Direction.Up,
+                    ConsoleKey.DownArrow => Direction.Down,
+                    _ => current,
+                };
             }
 
-            return Console.ReadKey(true).Key switch
-            {
-                ConsoleKey.LeftArrow => Direction.Left,
-                ConsoleKey.RightArrow => Direction.Right,
-                ConsoleKey.UpArrow => Direction.Up,
-                ConsoleKey.DownArrow => Direction.Down,
-                _ => current,
-            };
+            return current;
         }
 
         private void DrawBoard()
@@ -147,7 +154,7 @@ namespace SnakeGame
             var row = 1;
             WritePanelLine(row++, "Snake Score", MUTED);
             scoreTop = row;
-            row += DrawScore(false);
+            row += DrawScore(0);
 
             row++;
             WritePanelLine(row++, new string('─', PanelWidth), PLATE_BORDER);
@@ -175,13 +182,19 @@ namespace SnakeGame
             };
         }
 
-        /// <summary>Draws the big score and returns how many rows it takes.</summary>
-        private int DrawScore(bool flash)
+        /// <summary>
+        /// Draws the big score and returns how many rows it takes. Moves after a fruit, it blinks between a bright
+        /// and a vivid green; at rest it is a soft green that fades towards the bottom.
+        /// </summary>
+        /// <param name="flash">How many moves of blinking are left, 0 for none.</param>
+        private int DrawScore(int flash)
         {
             var lines = AsciiArt.Render(game.Score.ToString());
             for (var i = 0; i < lines.Length; i++)
             {
-                WritePanelLine(scoreTop + i, lines[i], flash ? RAIN_HEAD : WHITE);
+                var color = flash == 0 ? ScoreGradient[AsciiArt.GradientIndex(i, lines.Length, ScoreGradient.Length)]
+                    : flash % 2 == 0 ? SHIMMER_BRIGHT : LIVE_GREEN;
+                WritePanelLine(scoreTop + i, lines[i], color);
             }
             return lines.Length;
         }
@@ -310,6 +323,11 @@ namespace SnakeGame
                 }
                 cursorOn = true;
                 key = Console.ReadKey(true).Key;
+                if (key == ConsoleKey.Escape || key == ConsoleKey.Q)
+                {
+                    selected = 1;
+                    break;
+                }
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
                     pickSound.Play();
@@ -319,11 +337,6 @@ namespace SnakeGame
             while (key != ConsoleKey.Enter);
 
             gameOverSound.Stop();
-            if (selected == 1)
-            {
-                Console.SetCursorPosition(0, Math.Max(settings.BoardHeight, panelBottom) + 1);
-                Console.CursorVisible = true;
-            }
             return selected == 0;
         }
 

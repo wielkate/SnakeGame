@@ -1,7 +1,7 @@
+#nullable disable
 using System;
 using System.Linq;
 using System.Threading;
-using Pastel;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
@@ -45,9 +45,11 @@ namespace SnakeGame
 
         private int PreviewLeft => left + listWidth + Gap;
 
-        internal static GameSettings Show()
+        internal static GameSettings Show(GameSettings defaults)
         {
-            // Esc goes on to the next setup mode, without settings
+            settings = defaults.Normalize();
+            selectedRowIndex = 0;
+            // Esc leaves without settings
             if (!new ManualSetupScreen().Run())
             {
                 return null;
@@ -59,7 +61,8 @@ namespace SnakeGame
         /// <summary>True to play with the settings, false to go back to the menu.</summary>
         private bool Run()
         {
-            Console.CursorVisible = false;
+            // The menu's rain (or the chat) is still on the screen, so start from a clear background
+            Terminal.Clear(BACKGROUND_GREEN);
             preview = new BoardPreview(settings);
             DrawFrame();
             DrawRows();
