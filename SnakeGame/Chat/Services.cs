@@ -45,8 +45,8 @@ internal sealed class Services(AppConfig config, Func<string, string?>? environm
             return new ElevenLabsClient(
                 Http,
                 eleven,
-                Lookup("stt-model")?.Value ?? ElevenLabsClient.DefaultTranscriptionModel,
-                Lookup("tts-model")?.Value ?? ElevenLabsClient.DefaultSpeechModel,
+                Lookup("elevenlabs-stt-model")?.Value ?? ElevenLabsClient.DefaultTranscriptionModel,
+                Lookup("elevenlabs-tts-model")?.Value ?? ElevenLabsClient.DefaultSpeechModel,
                 Lookup("elevenlabs-voice")?.Value ?? ElevenLabsClient.DefaultVoice);
         }
 
@@ -55,7 +55,7 @@ internal sealed class Services(AppConfig config, Func<string, string?>? environm
         return new OpenRouterAudioClient(
             Http,
             key,
-            Lookup("stt-model")?.Value ?? OpenRouterAudioClient.DefaultTranscriptionModel,
-            Lookup("tts-model")?.Value ?? OpenRouterAudioClient.DefaultSpeechModel);
+            Lookup("openrouter-stt-model")?.Value ?? OpenRouterAudioClient.DefaultTranscriptionModel,
+            Lookup("openrouter-tts-model")?.Value ?? OpenRouterAudioClient.DefaultSpeechModel);
     }
 }

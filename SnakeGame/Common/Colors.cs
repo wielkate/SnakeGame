@@ -13,6 +13,7 @@
         internal const string DARK_GREY = "4c4c4c";
         internal const string GREEN = "5a9063";
         internal const string GREY = "999999";
+        internal const string LIVE_GREEN = "35d462";
         internal const string LILAC = "d2b4f5";
         internal const string LIME = "8bc34a";
         internal const string MUTED = "4a5f4d";

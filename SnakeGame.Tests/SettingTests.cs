@@ -79,7 +79,7 @@ public class SettingTests
     [InlineData("snake-color")]
     [InlineData("height")]
     [InlineData("sound")]
-    [InlineData("stt-model")]
+    [InlineData("openrouter-stt-model")]
     public void An_empty_value_in_the_file_means_not_set(string name)
     {
         var setting = Setting.Find(name)!;
@@ -88,12 +88,15 @@ public class SettingTests
     }
 
     [Fact]
-    public void The_three_models_and_the_two_keys_have_their_own_settings()
+    public void The_five_models_and_the_two_keys_have_their_own_settings()
     {
-        Assert.Equal(["openrouter-model", "stt-model", "tts-model"], Setting.All.Where(s => s.Section == Sections.Models).Select(s => s.Name));
+        Assert.Equal(["openrouter-model", "openrouter-stt-model", "openrouter-tts-model", "elevenlabs-stt-model", "elevenlabs-tts-model"],
+            Setting.All.Where(s => s.Section == Sections.Models).Select(s => s.Name));
         Assert.Equal(["openrouter-api-key", "elevenlabs-api-key"], Setting.All.Where(s => s.Section == Sections.Keys).Select(s => s.Name));
-        Assert.Equal("a", Set("stt-model", "a").SttModel);
-        Assert.Equal("b", Set("tts-model", "b").TtsModel);
+        Assert.Equal("a", Set("openrouter-stt-model", "a").OpenRouterSttModel);
+        Assert.Equal("b", Set("openrouter-tts-model", "b").OpenRouterTtsModel);
+        Assert.Equal("c", Set("elevenlabs-stt-model", "c").ElevenLabsSttModel);
+        Assert.Equal("d", Set("elevenlabs-tts-model", "d").ElevenLabsTtsModel);
     }
 
     [Fact]

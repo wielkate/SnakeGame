@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.RegularExpressions;
 using SnakeGame.Core;
 
 namespace SnakeGame;
 
 /// <summary>
-/// The microphone and the speakers, plus the calls that turn speech into text and back. The microphone is read through
-/// ffmpeg and the answers are played with ffplay (or afplay on macOS), so the same code runs on Windows, macOS and Linux.
+/// The microphone and the speakers, plus the calls that turn speech into text and back. Windows uses its own audio
+/// drivers (<see cref="WindowsAudio"/>), so nothing has to be installed. On macOS and Linux the microphone is read
+/// through ffmpeg and the answers are played with ffplay (or afplay on macOS).
 /// </summary>
 internal sealed class Voice(Services services) : IDisposable
 {
@@ -18,13 +18,14 @@ internal sealed class Voice(Services services) : IDisposable
     private const int LeadInMilliseconds = 1200;
 
     private readonly object gate = new();
+    private readonly WindowsAudio? windows = OperatingSystem.IsWindows() ? new WindowsAudio() : null;
     private MemoryStream? recording;
     private Process? microphone;
     private Process? speaker;
     private long dropped; // bytes forgotten from the start of the recording
     private volatile float level;
 
-    internal bool Listening => microphone != null;
+    internal bool Listening => microphone != null || windows?.Listening == true;
 
     /// <summary>How loud it is at the microphone right now, from 0 to 1.</summary>
     internal float Level => level;
@@ -41,14 +42,20 @@ internal sealed class Voice(Services services) : IDisposable
         }
     }
 
-    /// <summary>Starts recording. Throws, with what to do about it, when ffmpeg or the microphone is missing.</summary>
+    /// <summary>Starts recording. Throws, with what to do about it, when the microphone (or ffmpeg, off Windows) is missing.</summary>
     internal void StartListening()
     {
+        if (windows != null)
+        {
+            StartWindowsListening(windows);
+            return;
+        }
+
         var ffmpeg = Tools.Find("ffmpeg")
             ?? throw new InvalidOperationException("Voice needs ffmpeg (https://ffmpeg.org/download.html), and it is not installed.");
 
         var failures = new List<string>();
-        foreach (var input in MicrophoneInputs(ffmpeg, services.Lookup("microphone")?.Value))
+        foreach (var input in MicrophoneInputs(services.Lookup("microphone")?.Value))
         {
             var errors = new StringBuilder();
             var process = StartCapture(ffmpeg, input, errors);
@@ -75,9 +82,28 @@ internal sealed class Voice(Services services) : IDisposable
             "Pick one with: snake-game set microphone <name>");
     }
 
+    private void StartWindowsListening(WindowsAudio audio)
+    {
+        var buffer = new MemoryStream();
+        audio.StartListening(services.Lookup("microphone")?.Value, (data, count) =>
+        {
+            level = Loudness(data, count);
+            lock (gate)
+            {
+                buffer.Write(data, 0, count);
+            }
+        });
+        lock (gate)
+        {
+            recording = buffer;
+            dropped = 0;
+        }
+    }
+
     /// <summary>Stops recording and returns what was heard as 16 kHz mono PCM.</summary>
     internal byte[] StopListening()
     {
+        windows?.StopListening();
         var input = microphone;
         microphone = null;
         Tools.Kill(input);
@@ -136,6 +162,12 @@ internal sealed class Voice(Services services) : IDisposable
     internal async Task Speak(string text, CancellationToken cancellationToken, Action? started = null)
     {
         var mp3 = await services.Speech().SpeakAsync(text, cancellationToken);
+        if (windows != null)
+        {
+            await windows.Play(mp3, TimeSpan.FromMilliseconds(LeadInMilliseconds), started, cancellationToken);
+            return;
+        }
+
         var file = Path.Combine(Path.GetTempPath(), $"snake-{Guid.NewGuid():N}.mp3");
         await File.WriteAllBytesAsync(file, mp3, cancellationToken);
         try
@@ -163,12 +195,17 @@ internal sealed class Voice(Services services) : IDisposable
         }
     }
 
-    internal void StopSpeaking() => Tools.Kill(speaker);
+    internal void StopSpeaking()
+    {
+        windows?.StopSpeaking();
+        Tools.Kill(speaker);
+    }
 
     public void Dispose()
     {
         StopSpeaking();
         StopListening();
+        windows?.Dispose();
     }
 
     /// <summary>The root mean square of 16-bit samples, from 0 to 1.</summary>
@@ -274,57 +311,18 @@ internal sealed class Voice(Services services) : IDisposable
         }
     }
 
-    /// <summary>The ffmpeg inputs worth trying for this system, best first.</summary>
-    private static IEnumerable<string[]> MicrophoneInputs(string ffmpeg, string? chosen)
+    /// <summary>The ffmpeg inputs worth trying for this system, best first. Windows does not use ffmpeg.</summary>
+    private static IEnumerable<string[]> MicrophoneInputs(string? chosen)
     {
         if (OperatingSystem.IsMacOS())
         {
             yield return new[] { "-f", "avfoundation", "-i", ":" + (chosen ?? "0") };
-        }
-        else if (OperatingSystem.IsWindows())
-        {
-            var device = chosen ?? FirstWindowsMicrophone(ffmpeg);
-            if (device != null)
-            {
-                yield return new[] { "-f", "dshow", "-i", $"audio={device}" };
-            }
         }
         else
         {
             yield return new[] { "-f", "pulse", "-i", chosen ?? "default" }; // PulseAudio and PipeWire
             yield return new[] { "-f", "alsa", "-i", chosen ?? "default" };
         }
-    }
-
-    // DirectShow wants the device's name, so ask ffmpeg which ones there are
-    private static string? FirstWindowsMicrophone(string ffmpeg)
-    {
-        var info = new ProcessStartInfo(ffmpeg, "-hide_banner -list_devices true -f dshow -i dummy")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardError = true,
-        };
-        try
-        {
-            using var process = Process.Start(info);
-            var listing = process?.StandardError.ReadToEndAsync();
-            if (process == null || !process.WaitForExit(5000) || listing == null)
-            {
-                return null;
-            }
-            return ParseWindowsMicrophone(listing.Result);
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return null;
-        }
-    }
-
-    internal static string? ParseWindowsMicrophone(string listing)
-    {
-        var match = Regex.Match(listing, "\"([^\"]+)\"\\s+\\(audio\\)");
-        return match.Success ? match.Groups[1].Value : null;
     }
 
     private static Process? StartPlayer(string file)

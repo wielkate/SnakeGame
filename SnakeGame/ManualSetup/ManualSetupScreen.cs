@@ -61,7 +61,8 @@ namespace SnakeGame
         /// <summary>True to play with the settings, false to go back to the menu.</summary>
         private bool Run()
         {
-            
+            // The menu's rain (or the chat) is still on the screen, so start from a clear background
+            Terminal.Clear(BACKGROUND_GREEN);
             preview = new BoardPreview(settings);
             DrawFrame();
             DrawRows();

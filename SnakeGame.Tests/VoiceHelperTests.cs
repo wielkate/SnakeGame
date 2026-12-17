@@ -2,26 +2,31 @@ namespace SnakeGame.Tests;
 
 public class VoiceHelperTests
 {
-    [Fact]
-    public void The_first_DirectShow_microphone_is_found_in_ffmpegs_listing()
-    {
-        const string listing = """
-            [dshow @ 000001] DirectShow video devices (some may be both video and audio devices)
-            [dshow @ 000001]  "Integrated Camera" (video)
-            [dshow @ 000001]     Alternative name "@device_pnp_\\?\usb#vid_04f2"
-            [dshow @ 000001] DirectShow audio devices
-            [dshow @ 000001]  "Microphone (Realtek High Definition Audio)" (audio)
-            [dshow @ 000001]  "Stereo Mix (Realtek High Definition Audio)" (audio)
-            """;
+    private static readonly string[] Microphones = ["Microsoft Sound Mapper - Input", "Microphone (Realtek High Defini", "Headset (USB Audio)"];
 
-        Assert.Equal("Microphone (Realtek High Definition Audio)", Voice.ParseWindowsMicrophone(listing));
+    [Fact]
+    public void Without_a_choice_Windows_records_from_the_first_microphone()
+    {
+        Assert.Equal(0, WindowsAudio.DeviceNumber(null, Microphones));
+        Assert.Equal(0, WindowsAudio.DeviceNumber("  ", Microphones));
     }
 
     [Fact]
-    public void No_audio_device_gives_null()
+    public void A_number_is_the_device_and_a_name_is_found_by_the_part_given()
     {
-        Assert.Null(Voice.ParseWindowsMicrophone("""[dshow @ 000001]  "Integrated Camera" (video)"""));
-        Assert.Null(Voice.ParseWindowsMicrophone(""));
+        Assert.Equal(2, WindowsAudio.DeviceNumber("2", Microphones));
+        Assert.Equal(2, WindowsAudio.DeviceNumber("headset", Microphones));
+        Assert.Equal(1, WindowsAudio.DeviceNumber(" Realtek ", Microphones));
+    }
+
+    [Fact]
+    public void A_name_that_matches_nothing_says_which_microphones_there_are()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => WindowsAudio.DeviceNumber("webcam", Microphones));
+
+        Assert.Contains("webcam", error.Message);
+        Assert.Contains("Headset (USB Audio)", error.Message);
+        Assert.Contains("none", Assert.Throws<InvalidOperationException>(() => WindowsAudio.DeviceNumber("x", [])).Message);
     }
 
     [Fact]

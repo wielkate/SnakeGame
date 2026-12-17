@@ -68,6 +68,13 @@ namespace SnakeGame
             "...K...",
         };
 
+        private static readonly string[] Bush =
+        {
+            ".TTT.",
+            "TLTTT",
+            "TTTTT",
+        };
+
         private readonly int width;
         private readonly int height;
         private readonly Palette palette;
@@ -156,7 +163,18 @@ namespace SnakeGame
                 }
             }
 
+            Glow(3, 4, 6, groundTop);
             Stamp(Moon, 1, 2 + Moon.Length - 1, ch => palette.Light);
+
+            // A paler ridge far behind the hills, so the horizon has depth
+            for (var x = 0; x < width; x++)
+            {
+                var far = 9 + (int)Math.Round((2.0 * Math.Sin((x * 0.17) + 2.0)) + (1.5 * Math.Sin(x * 0.41)));
+                for (var y = Math.Max(0, groundTop - far); y < groundTop; y++)
+                {
+                    pixels[(y * width) + x] = Mix(palette.Far, palette.SkyLow, 0.45);
+                }
+            }
 
             // Hills or peaks on the horizon. Tall peaks get a light cap.
             for (var x = 0; x < width; x++)
@@ -169,10 +187,36 @@ namespace SnakeGame
                 }
             }
 
+            // Tufts of grass in front of the hills
+            for (var x = 0; x < width; x++)
+            {
+                if (groundTop > 0 && Hash(x, 7) % 3 == 0)
+                {
+                    pixels[((groundTop - 1) * width) + x] = Mix(palette.Ground, palette.TreeLit, 0.5);
+                }
+            }
+
             // Small trees far away, all in one color
-            for (var x = -2; x < width; x += 7)
+            for (var x = -2; x < width; x += 5)
             {
                 Stamp(SmallPine, x + (Hash(x, 1) % 4), groundTop, ch => palette.Back);
+            }
+
+            // Mist over the foot of the hills
+            for (var y = Math.Max(0, groundTop - 4); y < groundTop; y++)
+            {
+                var strength = 0.06 + (0.05 * (y - (groundTop - 4)));
+                for (var x = 0; x < width; x++)
+                {
+                    pixels[(y * width) + x] = Mix(pixels[(y * width) + x], palette.Light, strength);
+                }
+            }
+
+            // Trees halfway, between the far ones and the big ones
+            for (var x = -3; x < width; x += 9)
+            {
+                Stamp(SmallPine, x + (Hash(x, 5) % 4), groundTop + 1,
+                    ch => ch == 'T' ? Mix(palette.Back, palette.Tree, 0.5) : ch == 'L' ? Mix(palette.Back, palette.TreeLit, 0.5) : palette.Trunk);
             }
 
             // Bigger trees in front, standing a little lower on the ground
@@ -184,14 +228,39 @@ namespace SnakeGame
                     ch => ch == 'T' ? palette.Tree : ch == 'L' ? palette.TreeLit : palette.Trunk);
             }
 
+            // Bushes at the feet of the big trees
+            for (var x = 1; x < width; x += 6)
+            {
+                if (Hash(x, 9) % 3 != 0)
+                {
+                    Stamp(Bush, x + (Hash(x, 11) % 4), groundTop + 4, ch => ch == 'L' ? palette.TreeLit : palette.Tree);
+                }
+            }
+
             // Fireflies, sparkles or flowers near the ground
             for (var y = Math.Max(0, groundTop - 10); y < groundTop + 2; y++)
             {
                 for (var x = 0; x < width; x++)
                 {
-                    if (Hash((x * 3) + 5, y) % 41 == 0)
+                    if (Hash((x * 3) + 5, y) % 31 == 0)
                     {
                         pixels[(y * width) + x] = palette.Accent;
+                    }
+                }
+            }
+        }
+
+        /// <summary>A soft halo around a light in the sky: the sky gets paler the closer it is.</summary>
+        private void Glow(int centerX, int centerY, int radius, int groundTop)
+        {
+            for (var y = Math.Max(0, centerY - radius); y <= centerY + radius && y < groundTop; y++)
+            {
+                for (var x = Math.Max(0, centerX - radius); x <= centerX + radius && x < width; x++)
+                {
+                    var distance = Math.Sqrt(((x - centerX) * (x - centerX)) + ((y - centerY) * (y - centerY)));
+                    if (distance < radius)
+                    {
+                        pixels[(y * width) + x] = Mix(pixels[(y * width) + x], palette.Light, 0.22 * (1 - (distance / radius)));
                     }
                 }
             }
@@ -288,7 +357,7 @@ namespace SnakeGame
         {
             // Forest
             (SnakeColor.Green, BoardStyle.Dim) => new Palette(
-                "04140c", "0e2e22", "d8f0d0", "10301f", "10301f", "123824",
+                "04140c", "0e2e22", "d8f0d0", "173f2b", "173f2b", "123824",
                 "1a4a2c", "2c6e40", "3a2a1f", "1c4426", "0a1a0f", "f2e27a", true),
             (SnakeColor.Green, BoardStyle.Normal) => new Palette(
                 "193a46", "8aa05c", "f4e9a8", "2f5a3c", "2f5a3c", "2a6a3a",

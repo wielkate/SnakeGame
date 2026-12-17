@@ -13,8 +13,10 @@ internal sealed record AppConfig
     public string? ElevenLabsKey { get; init; }
 
     public string? OpenRouterModel { get; init; }
-    public string? SttModel { get; init; }
-    public string? TtsModel { get; init; }
+    public string? OpenRouterSttModel { get; init; }
+    public string? OpenRouterTtsModel { get; init; }
+    public string? ElevenLabsSttModel { get; init; }
+    public string? ElevenLabsTtsModel { get; init; }
 
     public string? ElevenLabsVoice { get; init; }
     public string? Microphone { get; init; }
@@ -28,7 +30,7 @@ internal sealed record AppConfig
     public int? Fruits { get; init; }
     public int? Obstacles { get; init; }
 
-    /// <summary>What a new config file starts with: the game's own defaults, sound on and the default chat model.</summary>
+    /// <summary>What a new config file starts with: the game's own defaults, sound on and a default for every model and the voice.</summary>
     internal static AppConfig Defaults()
     {
         var game = new GameSettings();
@@ -42,6 +44,11 @@ internal sealed record AppConfig
             Fruits = game.FruitsNumber,
             Obstacles = game.ObstaclesNumber,
             OpenRouterModel = OpenRouterClient.DefaultModel,
+            OpenRouterSttModel = OpenRouterAudioClient.DefaultTranscriptionModel,
+            OpenRouterTtsModel = OpenRouterAudioClient.DefaultSpeechModel,
+            ElevenLabsSttModel = ElevenLabsClient.DefaultTranscriptionModel,
+            ElevenLabsTtsModel = ElevenLabsClient.DefaultSpeechModel,
+            ElevenLabsVoice = ElevenLabsClient.DefaultVoice,
             Sound = true,
         };
     }
@@ -70,6 +77,9 @@ internal sealed record AppConfig
 internal sealed class ConfigStore(string path)
 {
     internal string Path { get; } = path;
+
+    /// <summary>Settings that earlier versions wrote and that are now one per provider (openrouter-stt-model and so on).</summary>
+    private static readonly string[] Retired = { "stt-model", "tts-model" };
 
     /// <summary>The config file's place: SNAKE_CONFIG, else the user's config folder (APPDATA on Windows, ~/.config elsewhere).</summary>
     internal static ConfigStore Default()
@@ -143,6 +153,11 @@ internal sealed class ConfigStore(string path)
                     throw new ConfigException($"{Path} line {number}: {problem}");
                 }
                 continue;
+            }
+
+            if (Retired.Contains(name))
+            {
+                continue; // from an earlier version of the file: the line stays where it is, and nothing reads it
             }
 
             var setting = Setting.Find(name)

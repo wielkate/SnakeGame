@@ -77,11 +77,11 @@ public class ServicesTests
     [Fact]
     public void The_speech_models_come_from_the_config_for_either_voice()
     {
-        var eleven = With(new AppConfig { ElevenLabsKey = "e", SttModel = "stt-x", TtsModel = "tts-x" });
-        var open = With(new AppConfig { OpenRouterKey = "o", SttModel = "stt-y", TtsModel = "tts-y" });
+        var eleven = With(new AppConfig { ElevenLabsKey = "e", ElevenLabsSttModel = "stt-x", ElevenLabsTtsModel = "tts-x" });
+        var open = With(new AppConfig { OpenRouterKey = "o", OpenRouterSttModel = "stt-y", OpenRouterTtsModel = "tts-y" });
 
-        Assert.Equal(("stt-x", "config"), eleven.Lookup("stt-model"));
-        Assert.Equal(("tts-y", "config"), open.Lookup("tts-model"));
+        Assert.Equal(("stt-x", "config"), eleven.Lookup("elevenlabs-stt-model"));
+        Assert.Equal(("tts-y", "config"), open.Lookup("openrouter-tts-model"));
         Assert.IsType<ElevenLabsClient>(eleven.Speech());
         Assert.IsType<OpenRouterAudioClient>(open.Speech());
     }
@@ -89,8 +89,8 @@ public class ServicesTests
     [Fact]
     public void An_environment_variable_sets_a_speech_model()
     {
-        var services = With(new AppConfig { SttModel = "from-file" }, new() { ["SNAKE_STT_MODEL"] = "from-env" });
+        var services = With(new AppConfig { OpenRouterSttModel = "from-file" }, new() { ["OPENROUTER_STT_MODEL"] = "from-env" });
 
-        Assert.Equal(("from-env", "env"), services.Lookup("stt-model"));
+        Assert.Equal(("from-env", "env"), services.Lookup("openrouter-stt-model"));
     }
 }

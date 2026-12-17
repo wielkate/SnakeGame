@@ -49,17 +49,19 @@ internal sealed record Setting(
 
         Text("openrouter-model", Sections.Models, $"OpenRouter model for the AI setup chat (default {OpenRouterClient.DefaultModel})", "OPENROUTER_MODEL", secret: false,
             c => c.OpenRouterModel, (c, v) => c with { OpenRouterModel = v }),
-        Text("stt-model", Sections.Models,
-            $"Speech-to-text model, of OpenRouter or ElevenLabs, whichever does the voice (empty: its default, {OpenRouterAudioClient.DefaultTranscriptionModel} / {ElevenLabsClient.DefaultTranscriptionModel})",
-            "SNAKE_STT_MODEL", secret: false, c => c.SttModel, (c, v) => c with { SttModel = v }),
-        Text("tts-model", Sections.Models,
-            $"Text-to-speech model, of OpenRouter or ElevenLabs, whichever does the voice (empty: its default, {OpenRouterAudioClient.DefaultSpeechModel} / {ElevenLabsClient.DefaultSpeechModel})",
-            "SNAKE_TTS_MODEL", secret: false, c => c.TtsModel, (c, v) => c with { TtsModel = v }),
+        Text("openrouter-stt-model", Sections.Models, $"OpenRouter speech-to-text model for voice mode (default {OpenRouterAudioClient.DefaultTranscriptionModel})", "OPENROUTER_STT_MODEL", secret: false,
+            c => c.OpenRouterSttModel, (c, v) => c with { OpenRouterSttModel = v }),
+        Text("openrouter-tts-model", Sections.Models, $"OpenRouter text-to-speech model for voice mode (default {OpenRouterAudioClient.DefaultSpeechModel})", "OPENROUTER_TTS_MODEL", secret: false,
+            c => c.OpenRouterTtsModel, (c, v) => c with { OpenRouterTtsModel = v }),
+        Text("elevenlabs-stt-model", Sections.Models, $"ElevenLabs speech-to-text model, used when the ElevenLabs key is set (default {ElevenLabsClient.DefaultTranscriptionModel})", "ELEVENLABS_STT_MODEL", secret: false,
+            c => c.ElevenLabsSttModel, (c, v) => c with { ElevenLabsSttModel = v }),
+        Text("elevenlabs-tts-model", Sections.Models, $"ElevenLabs text-to-speech model, used when the ElevenLabs key is set (default {ElevenLabsClient.DefaultSpeechModel})", "ELEVENLABS_TTS_MODEL", secret: false,
+            c => c.ElevenLabsTtsModel, (c, v) => c with { ElevenLabsTtsModel = v }),
 
         Switch("sound", "Sound effects", c => c.Sound, (c, v) => c with { Sound = v }),
         Text("elevenlabs-voice", Sections.Other, $"ElevenLabs voice id (default {ElevenLabsClient.DefaultVoice})", "ELEVENLABS_VOICE_ID", secret: false,
             c => c.ElevenLabsVoice, (c, v) => c with { ElevenLabsVoice = v }),
-        Text("microphone", Sections.Other, "Microphone for voice mode, as ffmpeg names it: a PulseAudio source (Linux), a device index (macOS) or a device name (Windows). Empty: the system's",
+        Text("microphone", Sections.Other, "Microphone for voice mode: a device number or part of its name (Windows), or as ffmpeg names it: a PulseAudio source (Linux) or a device index (macOS). Empty: the system's",
             null, secret: false, c => c.Microphone, (c, v) => c with { Microphone = v }),
     };
 

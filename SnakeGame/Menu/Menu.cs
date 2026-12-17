@@ -1,5 +1,6 @@
 #nullable disable
 using System.Drawing;
+using System.Text;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
@@ -13,12 +14,17 @@ internal static class Menu
     private const int CursorBlinkFrames = 10;
     private const int PlatePadding = 6;
 
+    // Light at the top of the big letters, darker at the bottom, with a bright stripe that sweeps across now and then
+    private static readonly string[] TitleGradient = { "a6efb2", "9ddfaa", "8fd19a", "80c08c", "6fae7c", "5f9a6c", GREEN };
+
     private static readonly SetupMode[] modes = { SetupMode.Manual, SetupMode.AiText, SetupMode.AiVoice };
 
     private static int selectedIndex;
     private static volatile bool snakeSpeaks; // the options appear when Snake starts to speak
     private static int menuTopPosition;
     private static Rectangle plate;
+    private static string[] titleLines = Array.Empty<string>();
+    private static int lastShimmer;
 
     /// <summary>Shows the menu and returns the way the player picked, by keys or, with a voice key, by speaking.</summary>
     internal static SetupMode Choose(Services services)
@@ -66,6 +72,7 @@ internal static class Menu
                     return ChooseSpoken(spoken);
                 }
                 rain.Step(); // Glyphs keep falling and the cursor keeps blinking till you press a key
+                DrawTitle(frame / 2);
                 Thread.Sleep(RainFrameMilliseconds);
                 if (++frame % CursorBlinkFrames == 0 && shown)
                 {
@@ -141,7 +148,7 @@ internal static class Menu
 
     private static void DisplayPlate()
     {
-        var lines = AsciiArt.Render("S N A K E");
+        var lines = titleLines = AsciiArt.Render("SNAKE", gap: 2);
         var artWidth = lines.Max(line => line.Length);
         var menuWidth = modes.Max(mode => MenuText(mode, false).Length) + 1;
 
@@ -162,11 +169,47 @@ internal static class Menu
         }
         WritePlateRow(top + height - 1, "└" + horizontal + "┘", PLATE_BORDER);
 
-        for (var i = 0; i < lines.Length; i++)
+        lastShimmer = -1;
+        DrawTitle(0);
+    }
+
+    /// <summary>Draws the big title. <paramref name="step"/> moves the bright stripe, and a step that was drawn already is skipped.</summary>
+    private static void DrawTitle(int step)
+    {
+        if (step == lastShimmer)
         {
-            Console.SetCursorPosition(left + 1, top + 2 + i);
-            Console.Write(PadCenter(lines[i], innerWidth).Pastel(WHITE).PastelBg(BACKGROUND_GREEN));
+            return;
         }
+        lastShimmer = step;
+
+        var innerWidth = plate.Width - 2;
+        var stripe = (step % (innerWidth + 24)) - 12;
+        for (var i = 0; i < titleLines.Length; i++)
+        {
+            var text = PadCenter(titleLines[i], innerWidth);
+            var row = Math.Clamp(i - 1, 0, TitleGradient.Length - 1); // the blank row above is not part of the letters
+            var line = new StringBuilder();
+            for (var start = 0; start < text.Length;)
+            {
+                var color = TitleColor(row, start, stripe);
+                var end = start + 1;
+                while (end < text.Length && TitleColor(row, end, stripe) == color)
+                {
+                    end++;
+                }
+                line.Append(text[start..end].Pastel(color).PastelBg(BACKGROUND_GREEN));
+                start = end;
+            }
+            Console.SetCursorPosition(plate.Left + 1, plate.Top + 2 + i);
+            Console.Write(line.ToString());
+        }
+    }
+
+    // The stripe leans, so it crosses the lower rows a little later than the upper ones
+    private static string TitleColor(int row, int column, int stripe)
+    {
+        var distance = Math.Abs(column - (row * 2) - stripe);
+        return distance <= 1 ? SHIMMER_BRIGHT : distance <= 4 ? SHIMMER_SOFT : TitleGradient[row];
     }
 
     private static void WritePlateRow(int row, string text, string color)

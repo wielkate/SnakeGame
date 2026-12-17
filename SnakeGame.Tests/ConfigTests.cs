@@ -35,7 +35,7 @@ public sealed class ConfigTests : IDisposable
         {
             OpenRouterKey = "k", ElevenLabsKey = "e", Speed = Speed.Slow, SnakeColor = SnakeColor.Violet, Board = BoardStyle.Bright,
             Height = 18, Width = 20, Fruits = 3, Obstacles = 0, Sound = false,
-            OpenRouterModel = "a/b", SttModel = "stt", TtsModel = "tts", ElevenLabsVoice = "v", Microphone = "mic \"1\"",
+            OpenRouterModel = "a/b", OpenRouterSttModel = "stt", OpenRouterTtsModel = "tts", ElevenLabsSttModel = "es", ElevenLabsTtsModel = "et", ElevenLabsVoice = "v", Microphone = "mic \"1\"",
         };
 
         Store.Save(config);
@@ -150,14 +150,14 @@ public sealed class ConfigTests : IDisposable
         var edited = File.ReadAllText(Store.Path).Replace("# models", "# my models, my words");
         Write(edited);
 
-        Store.Save(Store.Load() with { Speed = Speed.Slow, TtsModel = "voice/x" });
+        Store.Save(Store.Load() with { Speed = Speed.Slow, OpenRouterTtsModel = "voice/x" });
 
         var text = File.ReadAllText(Store.Path);
         Assert.Contains("# my models, my words", text);
         Assert.Contains("speed = \"slow\"", text);
-        Assert.Contains("tts-model = \"voice/x\"", text);
+        Assert.Contains("openrouter-tts-model = \"voice/x\"", text);
         Assert.Equal(edited.Split('\n').Length, text.Split('\n').Length);
-        Assert.Equal(AppConfig.Defaults() with { Speed = Speed.Slow, TtsModel = "voice/x" }, Store.Load());
+        Assert.Equal(AppConfig.Defaults() with { Speed = Speed.Slow, OpenRouterTtsModel = "voice/x" }, Store.Load());
     }
 
     [Fact]
@@ -165,13 +165,38 @@ public sealed class ConfigTests : IDisposable
     {
         Write("# global game settings\nspeed = \"fast\"\n\n# models\nopenrouter-model = \"a/b\"\n");
 
-        Store.Save(Store.Load() with { Fruits = 4, SttModel = "s" });
+        Store.Save(Store.Load() with { Fruits = 4, ElevenLabsSttModel = "s" });
 
         var text = File.ReadAllText(Store.Path);
         Assert.True(text.IndexOf("fruits = 4", StringComparison.Ordinal) < text.IndexOf("# models", StringComparison.Ordinal));
-        Assert.True(text.IndexOf("stt-model = \"s\"", StringComparison.Ordinal) > text.IndexOf("# models", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("elevenlabs-stt-model = \"s\"", StringComparison.Ordinal) > text.IndexOf("# models", StringComparison.Ordinal));
         Assert.Equal(4, Store.Load().Fruits);
-        Assert.Equal("s", Store.Load().SttModel);
+        Assert.Equal("s", Store.Load().ElevenLabsSttModel);
+    }
+
+    [Fact]
+    public void Every_model_has_a_default_in_a_new_file()
+    {
+        var config = AppConfig.Defaults();
+
+        foreach (var setting in Setting.All.Where(s => s.Section == Sections.Models))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(setting.Get(config)), $"{setting.Name} has no default");
+        }
+        var text = ConfigStore.Template(config);
+        Assert.Contains($"openrouter-stt-model = \"{OpenRouterAudioClient.DefaultTranscriptionModel}\"", text);
+        Assert.Contains($"elevenlabs-tts-model = \"{ElevenLabsClient.DefaultSpeechModel}\"", text);
+    }
+
+    [Fact]
+    public void The_old_shared_speech_model_lines_do_not_stop_the_file_from_loading()
+    {
+        Write("# models\nopenrouter-model = \"a/b\"\nstt-model = \"\"\ntts-model = \"x\"\n");
+
+        var config = Store.Load();
+
+        Assert.Equal("a/b", config.OpenRouterModel);
+        Assert.Null(config.OpenRouterSttModel);
     }
 
     [Fact]

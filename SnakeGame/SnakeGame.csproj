@@ -18,6 +18,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The microphone and speakers on Windows, so voice needs no ffmpeg there. Not used on macOS and Linux. -->
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="SnakeGame.Tests" />
     <None Include="..\README.md" Pack="true" PackagePath="\" />
   </ItemGroup>

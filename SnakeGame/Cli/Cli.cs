@@ -89,7 +89,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           snake-game set openrouter-api-key   Save your OpenRouter key (asked for, so it stays out of your shell history)
           snake-game play                     The menu: choose how to set the game up
           snake-game play --ai-typing         Describe the game you want in a chat
-          snake-game play --ai-voice          The same by talking (needs ffmpeg)
+          snake-game play --ai-voice          The same by talking (ffmpeg too, on macOS and Linux)
           snake-game play --manual            Set it up by hand
 
         Your defaults (snake color, board, fruits, obstacles ...), keys and models are in the config file.
@@ -104,7 +104,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         Modes:
           --manual       Set the game up by hand, on a screen with a preview
           --ai-typing    Set it up by chatting with the AI (needs: snake-game set openrouter-api-key)
-          --ai-voice     Set it up by talking (needs ffmpeg and an OpenRouter key; ElevenLabs is used for the voice when its key is set)
+          --ai-voice     Set it up by talking (needs an OpenRouter key, and ffmpeg on macOS and Linux; ElevenLabs is used for the voice when its key is set)
 
         Options, for this game only (they beat the config file):
         {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
@@ -198,7 +198,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         foreach (var setting in Setting.All)
         {
             var found = services.Lookup(setting.Name);
-            var fallback = setting.IsGame ? DefaultOf(setting, defaults) : null;
+            var fallback = DefaultOf(setting, defaults);
             var value = found?.Value ?? fallback;
             output.WriteLine($"{setting.Name,-22} {(value == null ? "-" : Show(setting, value)),-24} {found?.Source ?? (fallback != null ? "default" : "not set")}");
         }
@@ -214,6 +214,12 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         "width" => defaults.BoardWidth.ToString(),
         "fruits" => defaults.FruitsNumber.ToString(),
         "obstacles" => defaults.ObstaclesNumber.ToString(),
+        "openrouter-model" => OpenRouterClient.DefaultModel,
+        "openrouter-stt-model" => OpenRouterAudioClient.DefaultTranscriptionModel,
+        "openrouter-tts-model" => OpenRouterAudioClient.DefaultSpeechModel,
+        "elevenlabs-stt-model" => ElevenLabsClient.DefaultTranscriptionModel,
+        "elevenlabs-tts-model" => ElevenLabsClient.DefaultSpeechModel,
+        "elevenlabs-voice" => ElevenLabsClient.DefaultVoice,
         _ => null,
     };
 

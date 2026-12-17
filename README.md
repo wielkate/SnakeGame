@@ -42,9 +42,9 @@ snake-game play --ai-typing         # describe the game you want
 
 ## Tech stack
 
-- **Language:** C# (.NET 10), no NuGet packages in the game itself
+- **Language:** C# (.NET 10); NAudio is the only package in the game itself, and only Windows uses it
 - **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-2.5-flash-lite`)
-- **Voice:** [ffmpeg](https://ffmpeg.org) (microphone and playback)
+- **Voice:** the Windows audio drivers through [NAudio](https://github.com/naudio/NAudio) on Windows (nothing to install), [ffmpeg](https://ffmpeg.org) on macOS and Linux
 - **Tests:** xunit
 
 ## Project structure
@@ -78,7 +78,7 @@ Sound effects use the system's player: built in on Windows, `afplay` on macOS, `
 | `snake-game play`              | Opens the menu (rain): choose manual, AI by typing or AI by voice |
 | `snake-game play --manual`     | Sets the game up by hand, with a board preview                    |
 | `snake-game play --ai-typing`  | Sets it up by chatting with the AI                                |
-| `snake-game play --ai-voice`   | Sets it up by talking (needs ffmpeg)                              |
+| `snake-game play --ai-voice`   | Sets it up by talking (macOS and Linux need ffmpeg too)           |
 | `snake-game set <name> [value]`| Saves a setting in the config file                                |
 | `snake-game config [path]`     | Shows every setting, where its value comes from, and the file     |
 | `snake-game help [command]`    | Help                                                              |
@@ -113,20 +113,22 @@ elevenlabs-api-key = ""
 
 # models
 openrouter-model = "google/gemini-2.5-flash-lite"
-stt-model = ""   # speech-to-text; empty: the default of OpenRouter or ElevenLabs
-tts-model = ""   # text-to-speech
+openrouter-stt-model = "fish-audio/transcribe-2-pro:free"
+openrouter-tts-model = "fish-audio/s3-pro:free"
+elevenlabs-stt-model = "scribe_v2"
+elevenlabs-tts-model = "eleven_flash_v2_5"
 
 # other
 sound = true
-elevenlabs-voice = ""
+elevenlabs-voice = "JBFqnCBsd6RMkjVDRZzb"
 microphone = ""
 ```
 
 Game options for `play` are `--speed`, `--snake-color`, `--board`, `--height`, `--width`, `--fruits`, `--obstacles`. An empty value means not set.
 
-The file is `%APPDATA%\snakegame\config.toml` on Windows and `~/.config/snakegame/config.toml` elsewhere (`snake-game config path` prints it; `SNAKE_CONFIG` moves it). It holds your keys, so on macOS and Linux only you can read it. Environment variables beat the file: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `ELEVENLABS_API_KEY`, `SNAKE_STT_MODEL`, `SNAKE_TTS_MODEL`, `ELEVENLABS_VOICE_ID`.
+The file is `%APPDATA%\snakegame\config.toml` on Windows and `~/.config/snakegame/config.toml` elsewhere (`snake-game config path` prints it; `SNAKE_CONFIG` moves it). It holds your keys, so on macOS and Linux only you can read it. Environment variables beat the file: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_STT_MODEL`, `OPENROUTER_TTS_MODEL`, `ELEVENLABS_API_KEY`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_VOICE_ID`. Every model has a default, so the file always shows what is used; OpenRouter's two speech models are used unless the ElevenLabs key is set.
 
-Voice mode reads the microphone through ffmpeg. If it picks the wrong one: `snake-game set microphone <name>` (a PulseAudio source on Linux, a device index on macOS, a device name on Windows). If the microphone fails, the chat goes on by typing.
+On Windows voice mode uses the system's own audio, so nothing needs installing. On macOS and Linux the microphone is read through ffmpeg. If it picks the wrong one: `snake-game set microphone <name>` (part of the device name or its number on Windows, a PulseAudio source on Linux, a device index on macOS). If the microphone fails, the chat goes on by typing.
 
 ## AI evals
 
