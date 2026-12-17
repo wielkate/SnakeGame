@@ -377,7 +377,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             asked = false;
             var settings = mode switch
             {
-                SetupMode.Manual => ManualSetupScreen.Show(defaults, leavesOnEsc: flag != null),
+                SetupMode.Manual => ManualSetupScreen.Show(defaults),
                 SetupMode.AiText => await ChatAsync(services, defaults, voiceMode: false),
                 _ => await ChatAsync(services, defaults, voiceMode: true),
             };
