@@ -14,7 +14,7 @@ namespace SnakeGame
     {
         // Speakers and headsets need a moment to wake up once they are given sound, and the start of the first word is lost
         // to it. This much silence goes in front of every answer, so the word is not.
-        private static readonly TimeSpan LeadIn = TimeSpan.FromMilliseconds(700);
+        private static readonly TimeSpan LeadIn = TimeSpan.FromMilliseconds(1200);
 
         private static readonly HttpClient client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -142,7 +142,8 @@ namespace SnakeGame
             Client().TranscribeAsync(pcm, cancellationToken);
 
         /// <summary>Reads the text aloud and returns when it has been spoken or <see cref="StopSpeaking"/> was called.</summary>
-        internal async Task Speak(string text, CancellationToken cancellationToken)
+        /// <param name="started">Called when the sound begins to play, so the screen can follow the voice.</param>
+        internal async Task Speak(string text, CancellationToken cancellationToken, Action started = null)
         {
             var mp3 = await Client().SpeakAsync(text, cancellationToken);
             using var reader = new Mp3FileReader(new MemoryStream(mp3));
@@ -152,6 +153,7 @@ namespace SnakeGame
             output.Init(new SampleToWaveProvider16(new OffsetSampleProvider(reader.ToSampleProvider()) { DelayBy = LeadIn }));
             speaker = output;
             output.Play();
+            started?.Invoke();
             using (cancellationToken.Register(() => output.Stop()))
             {
                 await done.Task;

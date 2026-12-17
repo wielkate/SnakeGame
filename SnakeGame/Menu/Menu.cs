@@ -23,6 +23,7 @@ namespace SnakeGame
         private const string Fact = "Nokia made Snake famous by preloading it on the Nokia 6110 in 1997.";
 
         private static int selectedIndex = 0;
+        private static volatile bool snakeSpeaks; // the options appear when Snake starts to speak
         private static int menuTopPosition;
         private static Rectangle plate;
 
@@ -80,23 +81,30 @@ namespace SnakeGame
             // Once the intro sound is over, Snake asks by voice and the answer picks the way. The keys work all the time.
             using var voice = new Voice();
             using var asking = new CancellationTokenSource();
-            var answer = MenuVoice.Run(voice, Sounds.Length("intro.wav"), asking.Token);
+            snakeSpeaks = false;
+            var answer = MenuVoice.Run(voice, Sounds.Length("intro.wav"), () => snakeSpeaks = true, asking.Token);
+            var shown = false; // the plate is alone while the intro plays
 
             var cursorOn = true;
             var frame = 0;
             ConsoleKey key;
             do
             {
-                DisplayMenuOptions(cursorOn);
                 while (!Console.KeyAvailable)
                 {
+                    // Without a voice (no key, no microphone) the options come as soon as that is known
+                    if (!shown && (snakeSpeaks || answer.IsCompleted))
+                    {
+                        shown = true;
+                        DisplayMenuOptions(cursorOn);
+                    }
                     if (answer.IsCompletedSuccessfully && answer.Result is { } spoken)
                     {
                         return ChooseSpoken(spoken);
                     }
                     rain.Step(); // Glyphs keep falling and the cursor keeps blinking till you press a key
                     Thread.Sleep(RainFrameMilliseconds);
-                    if (++frame % CursorBlinkFrames == 0)
+                    if (++frame % CursorBlinkFrames == 0 && shown)
                     {
                         cursorOn = !cursorOn;
                         DisplayMenuOptions(cursorOn);
@@ -105,6 +113,14 @@ namespace SnakeGame
                 cursorOn = true;
                 asking.Cancel(); // a key press means the player chooses by hand
                 key = Console.ReadKey(true).Key;
+                if (!shown)
+                {
+                    // The first key only brings the options up
+                    shown = true;
+                    DisplayMenuOptions(cursorOn);
+                    key = default;
+                    continue;
+                }
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
                     pickSound.PlaySync();

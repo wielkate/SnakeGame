@@ -22,8 +22,9 @@ namespace SnakeGame
         private const int FrameMilliseconds = 40;
         private const int EchoMilliseconds = 300; // the room still rings for a moment after Snake has spoken
 
+        /// <param name="speaking">Called when Snake starts to speak.</param>
         /// <summary>The way the player asked for, or null when voice failed, was cancelled or was not understood.</summary>
-        internal static async Task<SetupAnswer?> Run(Voice voice, TimeSpan introLength, CancellationToken cancellationToken)
+        internal static async Task<SetupAnswer?> Run(Voice voice, TimeSpan introLength, Action speaking, CancellationToken cancellationToken)
         {
             try
             {
@@ -31,7 +32,7 @@ namespace SnakeGame
                 var question = Welcome;
                 for (var round = 0; round < Rounds; round++)
                 {
-                    await voice.Speak(question, cancellationToken);
+                    await voice.Speak(question, cancellationToken, speaking);
                     await Task.Delay(EchoMilliseconds, cancellationToken);
 
                     var heard = await Listen(voice, cancellationToken);
