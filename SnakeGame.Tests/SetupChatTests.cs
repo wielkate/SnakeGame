@@ -107,3 +107,20 @@ public class SetupChatTests
     public void Rejects_an_answer_it_cannot_show(string raw) =>
         Assert.Throws<InvalidOperationException>(() => ChatReply.Parse(raw));
 }
+
+public class SetupAnswerTests
+{
+    [Theory]
+    [InlineData("Manually.", SetupAnswer.Manual)]
+    [InlineData("I'll do it manual please", SetupAnswer.Manual)]
+    [InlineData("Myself", SetupAnswer.Manual)]
+    [InlineData("With AI", SetupAnswer.AI)]
+    [InlineData("A.I.", SetupAnswer.AI)]
+    [InlineData("a i please", SetupAnswer.AI)]
+    [InlineData("Use the artificial intelligence", SetupAnswer.AI)]
+    [InlineData("Manually or with AI?", SetupAnswer.Unclear)]
+    [InlineData("hmm", SetupAnswer.Unclear)]
+    [InlineData("", SetupAnswer.Unclear)]
+    public void Understands_the_answer(string said, SetupAnswer expected) =>
+        Assert.Equal(expected, SetupAnswers.Parse(said));
+}

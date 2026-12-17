@@ -58,6 +58,11 @@ namespace SnakeGame
             var rain = new Rain(Console.WindowWidth, Console.WindowHeight, plate);
             rain.Prime();
 
+            // Once the intro sound is over, Snake asks by voice and the answer picks the way. The keys work all the time.
+            using var voice = new Voice();
+            using var asking = new CancellationTokenSource();
+            var answer = MenuVoice.Run(voice, Sounds.Length("intro.wav"), asking.Token);
+
             var cursorOn = true;
             var frame = 0;
             ConsoleKey key;
@@ -66,6 +71,10 @@ namespace SnakeGame
                 DisplayMenuOptions(cursorOn);
                 while (!Console.KeyAvailable)
                 {
+                    if (answer.IsCompletedSuccessfully && answer.Result is { } spoken)
+                    {
+                        return ChooseSpoken(spoken);
+                    }
                     rain.Step(); // Glyphs keep falling and the cursor keeps blinking till you press a key
                     Thread.Sleep(RainFrameMilliseconds);
                     if (++frame % CursorBlinkFrames == 0)
@@ -75,6 +84,7 @@ namespace SnakeGame
                     }
                 }
                 cursorOn = true;
+                asking.Cancel(); // a key press means the player chooses by hand
                 key = Console.ReadKey(true).Key;
                 if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
                 {
@@ -85,6 +95,17 @@ namespace SnakeGame
             while (key != ConsoleKey.Enter);
             introSound.Stop();
 
+            return modes[selectedIndex];
+        }
+
+        /// <summary>Shows the way the player asked for as picked, then moves on.</summary>
+        private static SetupMode ChooseSpoken(SetupAnswer spoken)
+        {
+            selectedIndex = Array.IndexOf(modes, spoken == SetupAnswer.AI ? SetupMode.AI : SetupMode.Manual);
+            pickSound.PlaySync();
+            DisplayMenuOptions(true);
+            Thread.Sleep(500);
+            introSound.Stop();
             return modes[selectedIndex];
         }
 
