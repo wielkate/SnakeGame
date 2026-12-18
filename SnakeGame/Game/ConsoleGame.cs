@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;

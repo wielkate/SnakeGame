@@ -273,24 +273,13 @@ internal sealed class Voice(Services services) : IDisposable
 
     private static Process? StartCapture(string ffmpeg, IEnumerable<string> input, StringBuilder errors)
     {
-        var info = new ProcessStartInfo(ffmpeg)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true,
-        };
-        foreach (var argument in new[] { "-hide_banner", "-loglevel", "error", "-nostdin" }
+        var arguments = new[] { "-hide_banner", "-loglevel", "error", "-nostdin" }
             .Concat(input)
-            .Concat(new[] { "-ac", "1", "-ar", OpenRouterAudioClient.PcmSampleRate.ToString(), "-f", "s16le", "pipe:1" }))
-        {
-            info.ArgumentList.Add(argument);
-        }
+            .Concat(new[] { "-ac", "1", "-ar", OpenRouterAudioClient.PcmSampleRate.ToString(), "-f", "s16le", "pipe:1" });
 
         try
         {
-            var process = Process.Start(info);
+            var process = Process.Start(Tools.Info(ffmpeg, arguments));
             if (process == null)
             {
                 return null;

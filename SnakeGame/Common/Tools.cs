@@ -27,22 +27,9 @@ internal static class Tools
     /// <summary>A program started without a window and without its output. Null when it cannot be started.</summary>
     internal static Process? Start(string program, IEnumerable<string> arguments)
     {
-        var info = new ProcessStartInfo(program)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true,
-        };
-        foreach (var argument in arguments)
-        {
-            info.ArgumentList.Add(argument);
-        }
-
         try
         {
-            var process = Process.Start(info);
+            var process = Process.Start(Info(program, arguments));
             if (process != null)
             {
                 // Nobody reads these, and a full pipe would stop the program
@@ -57,6 +44,24 @@ internal static class Tools
         {
             return null;
         }
+    }
+
+    /// <summary>Start settings for a program without a window and with all three streams redirected.</summary>
+    internal static ProcessStartInfo Info(string program, IEnumerable<string> arguments)
+    {
+        var info = new ProcessStartInfo(program)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+        };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+        return info;
     }
 
     internal static void Kill(Process? process)
