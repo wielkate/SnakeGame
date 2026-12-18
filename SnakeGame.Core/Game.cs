@@ -158,7 +158,7 @@ public class Game
         _ => p with { X = p.X + 1 },
     };
 
-    private static bool AreOpposite(Direction a, Direction b) => (a, b) is
+    internal static bool AreOpposite(Direction a, Direction b) => (a, b) is
         (Direction.Up, Direction.Down) or (Direction.Down, Direction.Up) or
         (Direction.Left, Direction.Right) or (Direction.Right, Direction.Left);
 }
