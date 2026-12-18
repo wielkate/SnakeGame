@@ -2,8 +2,8 @@ using SnakeGame.Core;
 
 namespace SnakeGame;
 
-/// <summary>How a value is written in the config file: text and choices in quotes, numbers and switches bare.</summary>
-internal enum ValueKind { Text, Choice, Number, Switch }
+/// <summary>How a value is written in the config file: text and choices in quotes, numbers bare.</summary>
+internal enum ValueKind { Text, Choice, Number }
 
 /// <summary>The parts of the config file, in the order they appear. The title is the comment line above the part.</summary>
 internal static class Sections
@@ -58,7 +58,6 @@ internal sealed record Setting(
         Text("elevenlabs-tts-model", Sections.Models, $"ElevenLabs text-to-speech model, used when the ElevenLabs key is set (default {ElevenLabsClient.DefaultSpeechModel})", "ELEVENLABS_TTS_MODEL", secret: false,
             c => c.ElevenLabsTtsModel, (c, v) => c with { ElevenLabsTtsModel = v }),
 
-        Switch("sound", "Sound effects", c => c.Sound, (c, v) => c with { Sound = v }),
         Text("elevenlabs-voice", Sections.Other, $"ElevenLabs voice id (default {ElevenLabsClient.DefaultVoice})", "ELEVENLABS_VOICE_ID", secret: false,
             c => c.ElevenLabsVoice, (c, v) => c with { ElevenLabsVoice = v }),
         Text("microphone", Sections.Other, "Microphone for voice mode: a device number or part of its name (Windows), or as ffmpeg names it: a PulseAudio source (Linux) or a device index (macOS). Empty: the system's",
@@ -73,16 +72,6 @@ internal sealed record Setting(
         new(name, section, ValueKind.Text, description, secret ? "<key>" : "<text>", secret, env, false, get, (config, value) =>
             value == null ? set(config, null)
             : set(config, value.Trim().Length == 0 ? null : value.Trim()));
-
-    private static Setting Switch(string name, string description, Func<AppConfig, bool?> get, Func<AppConfig, bool?, AppConfig> set) =>
-        new(name, Sections.Other, ValueKind.Switch, description, "true|false", false, null, false, config => get(config) is { } on ? (on ? "true" : "false") : null, (config, value) =>
-            string.IsNullOrWhiteSpace(value) ? set(config, null)
-            : value.Trim().ToLowerInvariant() switch
-            {
-                "on" or "true" or "yes" => set(config, true),
-                "off" or "false" or "no" => set(config, false),
-                _ => throw new ConfigException($"{name} must be true or false."),
-            });
 
     private static Setting Choice<T>(string name, string description, Func<AppConfig, T?> get, Func<AppConfig, T?, AppConfig> set)
         where T : struct, Enum

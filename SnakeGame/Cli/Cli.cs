@@ -99,7 +99,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
     private static string PlayHelp => $"""
         Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
 
-        Plays one game. Without a mode the menu opens, and you choose how to set the game up there.
+        Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
+        With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
 
         Modes:
           --manual       Set the game up by hand, on a screen with a preview
@@ -297,7 +298,6 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
                 throw new UsageException(e.Message.Replace(setting.Name, "--" + setting.Name, StringComparison.Ordinal));
             }
         }
-        Sounds.Enable(config.Sound != false);
 
         if (!Terminal.IsInteractive)
         {
@@ -305,6 +305,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             return 1;
         }
 
+        // Game options without a mode flag mean "play now": no menu, no setup, no loading screen
+        var direct = chosen.Count == 0 && args.Options.Count > 0;
         var defaults = config.GameDefaults();
         var services = new Services(config, environment);
         var (columns, rows) = ConsoleGame.RequiredSize(defaults);
@@ -318,7 +320,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         Terminal.Enter();
         try
         {
-            var settings = await SetUpAsync(chosen.Count == 1 ? chosen[0] : null, services, defaults);
+            var settings = direct ? defaults : await SetUpAsync(chosen.Count == 1 ? chosen[0] : null, services, defaults);
             if (settings == null)
             {
                 return 0;
@@ -332,7 +334,10 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
                 return 1;
             }
 
-            LoadingScreen.Show(settings);
+            if (!direct)
+            {
+                LoadingScreen.Show(settings);
+            }
             bool again;
             do
             {
