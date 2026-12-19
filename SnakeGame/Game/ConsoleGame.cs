@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
@@ -27,7 +23,6 @@ namespace SnakeGame
         private readonly TurnQueue turns;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
         private int scoreTop;
-        private int panelBottom; // kept for the panel's layout
 
         internal ConsoleGame(GameSettings settings)
         {
@@ -64,7 +59,7 @@ namespace SnakeGame
                 var oldHead = game.Head;
                 var result = game.Tick(direction);
 
-                if (result == TickResult.HitWall || result == TickResult.HitSelf || result == TickResult.HitObstacle)
+                if (result is TickResult.HitWall or TickResult.HitSelf or TickResult.HitObstacle)
                 {
                     DrawCrash();
                     return ShowGameOver(result);
@@ -77,7 +72,7 @@ namespace SnakeGame
                 Draw(oldHead, Theme.Body(settings.SnakeColor));
                 Draw(game.Head, Theme.Head(settings.SnakeColor));
 
-                if (result == TickResult.AteFruit || result == TickResult.Won)
+                if (result is TickResult.AteFruit or TickResult.Won)
                 {
                     pickSound.Play();
                     DrawNewFruit();
@@ -170,22 +165,18 @@ namespace SnakeGame
             }
 
             row++;
-            WritePanelLine(row++, "Arrows Steer", MUTED);
-            panelBottom = row;
+            WritePanelLine(row, "Arrows Steer", MUTED);
         }
 
-        private (string Label, string Value)[] SettingRows()
+        private (string Label, string Value)[] SettingRows() => new[]
         {
-            return new[]
-            {
-                ("Board", $"{settings.BoardWidth} x {settings.BoardHeight}"),
-                ("Obstacles", settings.ObstaclesNumber.ToString()),
-                ("Fruits", settings.FruitsNumber.ToString()),
-                ("Snake", settings.SnakeColor.ToString()),
-                ("Speed", settings.Speed.ToString()),
-                ("Walls", settings.BoardColor.ToString()),
-            };
-        }
+            ("Board", $"{settings.BoardWidth} x {settings.BoardHeight}"),
+            ("Obstacles", settings.ObstaclesNumber.ToString()),
+            ("Fruits", settings.FruitsNumber.ToString()),
+            ("Snake", settings.SnakeColor.ToString()),
+            ("Speed", settings.Speed.ToString()),
+            ("Walls", settings.BoardColor.ToString()),
+        };
 
         /// <summary>
         /// Draws the big score and returns how many rows it takes. Moves after a fruit, it blinks between a bright

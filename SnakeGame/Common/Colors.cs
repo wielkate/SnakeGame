@@ -6,11 +6,8 @@
         internal const string BAR_EMPTY = "122418";
         internal const string BOARD_BG = "0b1f10";
         internal const string BOARD_DOT = "12301a";
-        internal const string BLACK = "000000";
         internal const string BLUE = "63A4E5";
         internal const string BROWN = "A69790";
-        internal const string DARK_BROWN = "4b3a31";
-        internal const string DARK_GREY = "4c4c4c";
         internal const string GREEN = "5a9063";
         internal const string GREY = "999999";
         internal const string LIVE_GREEN = "35d462";

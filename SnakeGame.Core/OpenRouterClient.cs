@@ -29,24 +29,18 @@ public sealed class OpenRouterClient
         "A square board has equal height and width.";
 
     // The ranges and choices come from GameSettings, so the model can't be told something the game rejects
-    private static readonly object Schema = new
+    private static readonly Dictionary<string, object> SettingFields = new()
     {
-        type = "object",
-        properties = new
-        {
-            snakeColor = Choice<SnakeColor>(),
-            boardColor = Choice<BoardStyle>(),
-            boardHeight = Number(GameSettings.HeightRange),
-            boardWidth = Number(GameSettings.WidthRange),
-            fruitsNumber = Number(GameSettings.FruitsRange),
-            obstaclesNumber = Number(GameSettings.ObstaclesRange),
-            speed = Choice<Speed>(),
-        },
-        required = new[]
-        {
-            "snakeColor", "boardColor", "boardHeight", "boardWidth", "fruitsNumber", "obstaclesNumber", "speed",
-        },
+        ["snakeColor"] = Choice<SnakeColor>(),
+        ["boardColor"] = Choice<BoardStyle>(),
+        ["boardHeight"] = Number(GameSettings.HeightRange),
+        ["boardWidth"] = Number(GameSettings.WidthRange),
+        ["fruitsNumber"] = Number(GameSettings.FruitsRange),
+        ["obstaclesNumber"] = Number(GameSettings.ObstaclesRange),
+        ["speed"] = Choice<Speed>(),
     };
+
+    private static readonly object Schema = new { type = "object", properties = SettingFields, required = SettingFields.Keys };
 
     private static readonly string ChatInstructions =
         "You are Snake, a friendly guide who sets up a Snake game by chatting with the player. " +
@@ -70,17 +64,7 @@ public sealed class OpenRouterClient
     private static readonly object ChatSchema = new
     {
         type = "object",
-        properties = new
-        {
-            reply = new { type = "string" },
-            snakeColor = Choice<SnakeColor>(),
-            boardColor = Choice<BoardStyle>(),
-            boardHeight = Number(GameSettings.HeightRange),
-            boardWidth = Number(GameSettings.WidthRange),
-            fruitsNumber = Number(GameSettings.FruitsRange),
-            obstaclesNumber = Number(GameSettings.ObstaclesRange),
-            speed = Choice<Speed>(),
-        },
+        properties = new Dictionary<string, object>(SettingFields) { ["reply"] = new { type = "string" } },
         required = new[] { "reply" },
     };
 

@@ -29,6 +29,12 @@ public record GameSettings
     public int ObstaclesNumber { get; init; } = 5;
     public Speed Speed { get; init; } = Speed.Fast;
 
+    internal static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     /// <summary>Brings every value into its allowed range.</summary>
     public GameSettings Normalize() => this with
     {
@@ -51,16 +57,10 @@ public record GameSettings
             return new GameSettings();
         }
 
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter() },
-        };
-
         try
         {
             var json = response![start..(end + 1)];
-            return JsonSerializer.Deserialize<GameSettings>(json, options)?.Normalize() ?? new GameSettings();
+            return JsonSerializer.Deserialize<GameSettings>(json, Json)?.Normalize() ?? new GameSettings();
         }
         catch (JsonException)
         {

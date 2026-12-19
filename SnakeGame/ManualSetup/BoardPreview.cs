@@ -1,6 +1,4 @@
 #nullable disable
-using System;
-using System.Linq;
 using System.Text;
 using SnakeGame.Core;
 using static SnakeGame.Colors;

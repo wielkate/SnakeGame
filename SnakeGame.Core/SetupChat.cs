@@ -22,11 +22,22 @@ public sealed record SettingsDraft
 
     /// <summary>How many topics are settled. Height and width together are one topic, the size.</summary>
     [JsonIgnore]
-    public int SettledCount => new[]
+    public int SettledCount => Topics().Count(topic => topic.IsSet);
+
+    // The six topics in the order they are asked about
+    private (string Name, bool IsSet, string Value)[] Topics()
     {
-        SnakeColor.HasValue, BoardColor.HasValue, BoardHeight.HasValue || BoardWidth.HasValue,
-        FruitsNumber.HasValue, ObstaclesNumber.HasValue, Speed.HasValue,
-    }.Count(settled => settled);
+        var size = ToSettings();
+        return new[]
+        {
+            ("speed", Speed.HasValue, $"{Speed}"),
+            ("snake color", SnakeColor.HasValue, $"{SnakeColor}"),
+            ("board style", BoardColor.HasValue, $"{BoardColor}"),
+            ("number of fruits", FruitsNumber.HasValue, $"{FruitsNumber}"),
+            ("board size", BoardHeight.HasValue || BoardWidth.HasValue, $"{size.BoardHeight} high, {size.BoardWidth} wide"),
+            ("number of obstacles", ObstaclesNumber.HasValue, $"{ObstaclesNumber}"),
+        };
+    }
 
     /// <summary>Takes what <paramref name="newer"/> says and keeps the rest.</summary>
     public SettingsDraft Merge(SettingsDraft newer) => new()
@@ -41,17 +52,7 @@ public sealed record SettingsDraft
     };
 
     /// <summary>The topics nobody has settled yet, in words.</summary>
-    public IReadOnlyList<string> OpenTopics()
-    {
-        var open = new List<string>();
-        if (!Speed.HasValue) open.Add("speed");
-        if (!SnakeColor.HasValue) open.Add("snake color");
-        if (!BoardColor.HasValue) open.Add("board style");
-        if (!FruitsNumber.HasValue) open.Add("number of fruits");
-        if (!(BoardHeight.HasValue || BoardWidth.HasValue)) open.Add("board size");
-        if (!ObstaclesNumber.HasValue) open.Add("number of obstacles");
-        return open;
-    }
+    public IReadOnlyList<string> OpenTopics() => Topics().Where(topic => !topic.IsSet).Select(topic => topic.Name).ToList();
 
     /// <summary>
     /// What is settled and what is still open, in words for the model. The game knows this for sure,
@@ -59,20 +60,11 @@ public sealed record SettingsDraft
     /// </summary>
     public string Describe()
     {
-        var settled = new List<string>();
-        var open = new List<string>();
+        static string Words(IEnumerable<string> items, string separator) => items.Any() ? string.Join(separator, items) : "nothing";
 
-        void Topic(bool isSet, string name, string value) => (isSet ? settled : open).Add(isSet ? $"{name} {value}" : name);
-
-        Topic(Speed.HasValue, "speed", $"{Speed}");
-        Topic(SnakeColor.HasValue, "snake color", $"{SnakeColor}");
-        Topic(BoardColor.HasValue, "board style", $"{BoardColor}");
-        Topic(FruitsNumber.HasValue, "number of fruits", $"{FruitsNumber}");
-        Topic(BoardHeight.HasValue || BoardWidth.HasValue, "board size", $"{ToSettings().BoardHeight} high, {ToSettings().BoardWidth} wide");
-        Topic(ObstaclesNumber.HasValue, "number of obstacles", $"{ObstaclesNumber}");
-
-        return $"Settled so far: {(settled.Count == 0 ? "nothing" : string.Join("; ", settled))}. " +
-            $"Still open: {(open.Count == 0 ? "nothing" : string.Join(", ", open))}.";
+        var topics = Topics();
+        return $"Settled so far: {Words(topics.Where(topic => topic.IsSet).Select(topic => $"{topic.Name} {topic.Value}"), "; ")}. " +
+            $"Still open: {Words(topics.Where(topic => !topic.IsSet).Select(topic => topic.Name), ", ")}.";
     }
 
     /// <summary>Playable settings: open topics get the defaults and numbers are kept in range.</summary>
@@ -99,12 +91,6 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
     /// <exception cref="InvalidOperationException">The answer is not JSON with a reply in it.</exception>
     public static ChatReply Parse(string raw)
     {
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter() },
-        };
-
         try
         {
             using var json = JsonDocument.Parse(raw);
@@ -113,7 +99,7 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
             var text = new string(reply.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
             if (text.Length > 0)
             {
-                var settings = json.RootElement.Deserialize<SettingsDraft>(options)!;
+                var settings = json.RootElement.Deserialize<SettingsDraft>(GameSettings.Json)!;
                 // Some models write the settings into the reply ("(fruitsNumber: 9)") instead of the fields: use them, and keep them out of the text
                 return new ChatReply(Unwrap(text, ref settings), settings, raw);
             }
@@ -126,9 +112,11 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
         throw new InvalidOperationException("The model returned no usable answer.");
     }
 
-    private static readonly Regex Leaked = new(
-        @"\(?\s*\b(snakeColor|boardColor|boardHeight|boardWidth|fruitsNumber|obstaclesNumber|speed)\s*[:=]\s*""?([A-Za-z0-9]+)""?(\s*[,;]\s*)?",
-        RegexOptions.IgnoreCase);
+    private const string Fields = "snakeColor|boardColor|boardHeight|boardWidth|fruitsNumber|obstaclesNumber|speed";
+
+    private static readonly Regex Leaked = new($@"\(?\s*\b({Fields})\s*[:=]\s*""?([A-Za-z0-9]+)""?(\s*[,;]\s*)?", RegexOptions.IgnoreCase);
+
+    private static readonly Regex Bracketed = new($@"\(\s*({Fields})\s*[:=][^()]*\)", RegexOptions.IgnoreCase);
 
     /// <summary>Takes settings written into the reply as text, for the fields the answer left empty, and cuts them out of the text.</summary>
     private static string Unwrap(string text, ref SettingsDraft settings)
@@ -143,8 +131,7 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
         foreach (Match match in matches)
         {
             var value = match.Groups[2].Value;
-            int.TryParse(value, out var number);
-            var isNumber = int.TryParse(value, out _);
+            var isNumber = int.TryParse(value, out var number);
             found = match.Groups[1].Value.ToLowerInvariant() switch
             {
                 "snakecolor" when found.SnakeColor is null && Enum.TryParse<SnakeColor>(value, true, out var c) => found with { SnakeColor = c },
@@ -160,7 +147,7 @@ public sealed record ChatReply(string Text, SettingsDraft Settings, string Raw)
 
         settings = found;
         // A whole "(fruitsNumber: 9, obstaclesNumber: 0)" goes first, so no bracket is left behind
-        var clean = Regex.Replace(text, @"\(\s*(snakeColor|boardColor|boardHeight|boardWidth|fruitsNumber|obstaclesNumber|speed)\s*[:=][^()]*\)", " ", RegexOptions.IgnoreCase);
+        var clean = Bracketed.Replace(text, " ");
         clean = Leaked.Replace(clean, "");
         clean = Regex.Replace(clean, @"\s+", " ").Trim();
         return clean.Length > 0 ? clean : text;
