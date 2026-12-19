@@ -24,6 +24,7 @@ namespace SnakeGame
         private readonly GameSettings settings;
         private readonly Random random = new Random();
         private readonly Game game;
+        private readonly TurnQueue turns;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
         private int scoreTop;
         private int panelBottom; // kept for the panel's layout
@@ -34,6 +35,7 @@ namespace SnakeGame
             // The walls take two rows, and one column of the double-width grid
             game = new Game(settings.BoardWidth - 1, settings.BoardHeight - 2,
                 settings.FruitsNumber, settings.ObstaclesNumber, random);
+            turns = new TurnQueue(game.Direction);
         }
 
         private int PanelLeft => (settings.BoardWidth * 2) + PanelGap;
@@ -56,7 +58,8 @@ namespace SnakeGame
 
             while (!game.IsOver)
             {
-                direction = ReadDirection(direction);
+                ReadTurns();
+                direction = turns.Next(direction);
                 var tail = game.Snake.Last();
                 var oldHead = game.Head;
                 var result = game.Tick(direction);
@@ -97,22 +100,24 @@ namespace SnakeGame
             return false;
         }
 
-        private static Direction ReadDirection(Direction current)
+        /// <summary>Queues the arrows that wait. The snake makes one turn per move, so quick presses are not lost.</summary>
+        private void ReadTurns()
         {
-            // Several keys can wait when the snake is slow: the last turn wins
             while (Console.KeyAvailable)
             {
-                current = Console.ReadKey(true).Key switch
+                Direction? turn = Console.ReadKey(true).Key switch
                 {
                     ConsoleKey.LeftArrow => Direction.Left,
                     ConsoleKey.RightArrow => Direction.Right,
                     ConsoleKey.UpArrow => Direction.Up,
                     ConsoleKey.DownArrow => Direction.Down,
-                    _ => current,
+                    _ => null,
                 };
+                if (turn is { } direction)
+                {
+                    turns.Add(direction);
+                }
             }
-
-            return current;
         }
 
         private void DrawBoard()

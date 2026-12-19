@@ -20,7 +20,6 @@ internal sealed record AppConfig
 
     public string? ElevenLabsVoice { get; init; }
     public string? Microphone { get; init; }
-    public bool? Sound { get; init; }
 
     public Speed? Speed { get; init; }
     public SnakeColor? SnakeColor { get; init; }
@@ -30,7 +29,7 @@ internal sealed record AppConfig
     public int? Fruits { get; init; }
     public int? Obstacles { get; init; }
 
-    /// <summary>What a new config file starts with: the game's own defaults, sound on and a default for every model and the voice.</summary>
+    /// <summary>What a new config file starts with: the game's own defaults and a default for every model and the voice.</summary>
     internal static AppConfig Defaults()
     {
         var game = new GameSettings();
@@ -49,7 +48,6 @@ internal sealed record AppConfig
             ElevenLabsSttModel = ElevenLabsClient.DefaultTranscriptionModel,
             ElevenLabsTtsModel = ElevenLabsClient.DefaultSpeechModel,
             ElevenLabsVoice = ElevenLabsClient.DefaultVoice,
-            Sound = true,
         };
     }
 
@@ -71,15 +69,12 @@ internal sealed record AppConfig
 }
 
 /// <summary>
-/// Reads and writes the config file, a small TOML subset: <c>name = "text"</c>, <c>name = 5</c> or <c>name = true</c>,
+/// Reads and writes the config file, a small TOML subset: <c>name = "text"</c> or <c>name = 5</c>,
 /// with # comments. An empty value ("") means not set.
 /// </summary>
 internal sealed class ConfigStore(string path)
 {
     internal string Path { get; } = path;
-
-    /// <summary>Settings that earlier versions wrote and that are now one per provider (openrouter-stt-model and so on).</summary>
-    private static readonly string[] Retired = { "stt-model", "tts-model" };
 
     /// <summary>The config file's place: SNAKE_CONFIG, else the user's config folder (APPDATA on Windows, ~/.config elsewhere).</summary>
     internal static ConfigStore Default()
@@ -153,11 +148,6 @@ internal sealed class ConfigStore(string path)
                     throw new ConfigException($"{Path} line {number}: {problem}");
                 }
                 continue;
-            }
-
-            if (Retired.Contains(name))
-            {
-                continue; // from an earlier version of the file: the line stays where it is, and nothing reads it
             }
 
             var setting = Setting.Find(name)
@@ -256,7 +246,7 @@ internal sealed class ConfigStore(string path)
     {
         var value = setting.Get(config);
         var written = value == null ? "\"\""
-            : setting.Kind is ValueKind.Number or ValueKind.Switch ? value
+            : setting.Kind is ValueKind.Number ? value
             : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         return $"{setting.Name} = {written}";
     }

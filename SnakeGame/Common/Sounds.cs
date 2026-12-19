@@ -5,14 +5,10 @@ namespace SnakeGame;
 
 /// <summary>
 /// Sound effects. Windows plays them itself; macOS and Linux hand them to the system's player.
-/// Without one, or with sound turned off, nothing is played and nothing goes wrong.
+/// Without one, nothing is played and nothing goes wrong.
 /// </summary>
 internal static class Sounds
 {
-    private static bool enabled = true;
-
-    internal static void Enable(bool on) => enabled = on;
-
     // Next to the executable, so the game can be started from any folder
     private static string PathOf(string file) => Path.Combine(AppContext.BaseDirectory, "Sounds", file);
 
@@ -82,7 +78,7 @@ internal static class Sounds
 
         private void Start(bool wait)
         {
-            if (!enabled || !File.Exists(PathOf(file)))
+            if (!File.Exists(PathOf(file)))
             {
                 return;
             }

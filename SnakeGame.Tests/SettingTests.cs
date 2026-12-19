@@ -31,7 +31,6 @@ public class SettingTests
     [InlineData("width", "abc")]
     [InlineData("fruits", "0")]
     [InlineData("obstacles", "11")]
-    [InlineData("sound", "maybe")]
     public void A_bad_value_is_refused_with_the_name_in_the_message(string name, string value)
     {
         var error = Assert.Throws<ConfigException>(() => Set(name, value));
@@ -48,15 +47,6 @@ public class SettingTests
     public void The_ends_of_a_range_are_allowed(string name, string value)
     {
         Assert.Equal(value, Setting.Find(name)!.Get(Set(name, value)));
-    }
-
-    [Fact]
-    public void Sound_takes_on_and_off()
-    {
-        Assert.True(Set("sound", "on").Sound);
-        Assert.True(Set("sound", "true").Sound);
-        Assert.False(Set("sound", "off").Sound);
-        Assert.Equal("false", Setting.Find("sound")!.Get(Set("sound", "no")));
     }
 
     [Fact]
@@ -78,7 +68,6 @@ public class SettingTests
     [InlineData("speed")]
     [InlineData("snake-color")]
     [InlineData("height")]
-    [InlineData("sound")]
     [InlineData("openrouter-stt-model")]
     public void An_empty_value_in_the_file_means_not_set(string name)
     {

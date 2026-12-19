@@ -83,7 +83,7 @@ Sound effects use the system's player: built in on Windows, `afplay` on macOS, `
 | `snake-game config [path]`     | Shows every setting, where its value comes from, and the file     |
 | `snake-game help [command]`    | Help                                                              |
 
-After the setup a loading screen comes, then the game. In the menu and the setups Esc goes on to the next setup; with a mode flag Esc leaves.
+After the setup a loading screen comes, then the game. Game options without a mode (`snake-game play --obstacles 0`) skip all of that and start the game at once, with your defaults for everything you did not give. In the menu and the setups Esc goes on to the next setup; with a mode flag Esc leaves.
 
 ```bash
 snake-game set openrouter-api-key       # asked for, so it stays out of your shell history
@@ -118,7 +118,6 @@ elevenlabs-stt-model = "scribe_v2"
 elevenlabs-tts-model = "eleven_flash_v2_5"
 
 # other
-sound = true
 elevenlabs-voice = "JBFqnCBsd6RMkjVDRZzb"
 microphone = ""
 ```

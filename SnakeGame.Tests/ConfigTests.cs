@@ -34,7 +34,7 @@ public sealed class ConfigTests : IDisposable
         var config = new AppConfig
         {
             OpenRouterKey = "k", ElevenLabsKey = "e", Speed = Speed.Slow, SnakeColor = SnakeColor.Violet, Board = BoardStyle.Bright,
-            Height = 18, Width = 20, Fruits = 3, Obstacles = 0, Sound = false,
+            Height = 18, Width = 20, Fruits = 3, Obstacles = 0,
             OpenRouterModel = "a/b", OpenRouterSttModel = "stt", OpenRouterTtsModel = "tts", ElevenLabsSttModel = "es", ElevenLabsTtsModel = "et", ElevenLabsVoice = "v", Microphone = "mic \"1\"",
         };
 
@@ -59,7 +59,6 @@ public sealed class ConfigTests : IDisposable
         Assert.Contains("obstacles = 5", text);
         Assert.Contains("openrouter-api-key = \"sk-1\"", text);
         Assert.Contains("elevenlabs-api-key = \"\"", text);
-        Assert.Contains("sound = true", text);
     }
 
     [Fact]
@@ -109,7 +108,6 @@ public sealed class ConfigTests : IDisposable
             "snake-color=GREEN   # shouting is fine\n" +
             "  speed = \"Medium\" # a comment\r\n" +
             "fruits = 7\n" +
-            "sound = false\n" +
             "openrouter-model = \"a/b # not a comment\"\n" +
             "microphone = \"\"\n");
 
@@ -118,7 +116,6 @@ public sealed class ConfigTests : IDisposable
         Assert.Equal(SnakeColor.Green, config.SnakeColor);
         Assert.Equal(Speed.Medium, config.Speed);
         Assert.Equal(7, config.Fruits);
-        Assert.False(config.Sound);
         Assert.Equal("a/b # not a comment", config.OpenRouterModel);
         Assert.Null(config.Microphone);
     }
@@ -186,17 +183,6 @@ public sealed class ConfigTests : IDisposable
         var text = ConfigStore.Template(config);
         Assert.Contains($"openrouter-stt-model = \"{OpenRouterAudioClient.DefaultTranscriptionModel}\"", text);
         Assert.Contains($"elevenlabs-tts-model = \"{ElevenLabsClient.DefaultSpeechModel}\"", text);
-    }
-
-    [Fact]
-    public void The_old_shared_speech_model_lines_do_not_stop_the_file_from_loading()
-    {
-        Write("# models\nopenrouter-model = \"a/b\"\nstt-model = \"\"\ntts-model = \"x\"\n");
-
-        var config = Store.Load();
-
-        Assert.Equal("a/b", config.OpenRouterModel);
-        Assert.Null(config.OpenRouterSttModel);
     }
 
     [Fact]
