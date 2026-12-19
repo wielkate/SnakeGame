@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> Listening
+  Listening --> Hearing: level above threshold
+  Hearing --> Listening: under 0.3 s (click or cough)
+  Hearing --> Thinking: 1 s of silence
+  Thinking --> Speaking: transcribe, ask AI, text to speech
+  Thinking --> Listening: failed or empty (message in chat)
+  Speaking --> Listening: playback ends, mic buffer dropped
+  Speaking --> [*]: last topic settled, game starts
+  Listening --> [*]: Esc leaves, Tab plays
