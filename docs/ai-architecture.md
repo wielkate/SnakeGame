@@ -8,6 +8,8 @@ The AI never plays or changes the game. Its only job is to turn what the player 
 
 ![Components](ai-components.png)
 
+The diagram shows only the main path. Helpers such as `SettingsDraft`, `ChatReply`, `SpeechDetector` and `SetupAnswers` are in the table below.
+
 The split follows one rule: **everything that can be tested without a console, a microphone or a network is in `SnakeGame.Core`**.
 
 | Piece | Where | Job |
@@ -41,6 +43,8 @@ How the design keeps the model honest:
 - **Two small guards cover known model habits.**
   - `ChatReply.Unwrap` finds settings written into the reply text, such as "(fruitsNumber: 9)", uses them for empty fields and cuts them out of the text.
   - `ChatSession` replaces a "ready" or "all set" reply with the list of open topics while the draft is not complete.
+
+Six topics, seven fields: the model's JSON has seven setting fields (`speed`, `snakeColor`, `boardColor`, `boardHeight`, `boardWidth`, `fruitsNumber`, `obstaclesNumber`), but board size is one topic made of two fields, height and width. A topic counts as settled when either of them is set; the other falls back to the default.
 
 The game starts by itself when `SettledCount == 6`. The model never starts it.
 
@@ -106,7 +110,7 @@ The agent design is real and well suited to bigger problems. For this app it cos
 The sources are in `docs/diagrams/`: Graphviz (`.dot`) for the component and agent diagrams, Mermaid (`.mmd`) for the sequence and state diagrams.
 
 ```bash
-dot -Tpng -Gdpi=150 docs/diagrams/ai-components.dot -o docs/ai-components.png
+dot -Tpng -Gdpi=130 docs/diagrams/ai-components.dot -o docs/ai-components.png
 dot -Tpng -Gdpi=160 docs/diagrams/ai-agent-alternative.dot -o docs/ai-agent-alternative.png
 mmdc -i docs/diagrams/ai-chat-turn.mmd -o docs/ai-chat-turn.png -s 2 -b white -w 1100
 mmdc -i docs/diagrams/ai-voice-loop.mmd -o docs/ai-voice-loop.png -s 2 -b white

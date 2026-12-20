@@ -1,52 +1,23 @@
 digraph G {
-  rankdir=TB; fontname="Helvetica"; nodesep=0.3; ranksep=0.55; bgcolor="white"; compound=true;
-  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=12, fillcolor="#f4f4f4", color="#888888", margin="0.15,0.08"];
-  edge [fontname="Helvetica", fontsize=10, color="#555555"];
+  rankdir=TB; fontname="Helvetica"; nodesep=0.45; ranksep=0.6; bgcolor="white";
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, color="#888888", margin="0.2,0.12"];
+  edge [fontname="Helvetica", fontsize=11, color="#555555"];
 
-  subgraph cluster_app {
-    label="SnakeGame (console app)"; labeljust=l; style="rounded,dashed"; color="#2e7d32"; fontname="Helvetica"; fontsize=13;
-    MenuVoice [label="MenuVoice\nspoken menu question", fillcolor="#e8f5e9"];
-    ChatbotTab [label="ChatbotTab\ntext chat, creates the rest", fillcolor="#e8f5e9"];
-    VoiceScreen [label="VoiceScreen\nvoice chat, bars, mic states", fillcolor="#e8f5e9"];
-    ChatSession [label="ChatSession\nhistory, draft, 'ready' check", fillcolor="#fff8e1"];
-    Voice [label="Voice\nmic capture, MP3 playback", fillcolor="#e8f5e9"];
-    Services [label="Services\nkeys, models, picks the speech provider", fillcolor="#fff8e1"];
-  }
+  Screens [label="Screens\nChatbotTab, VoiceScreen, MenuVoice\n(draw, read keys, run turns)", fillcolor="#e8f5e9"];
+  Chat [label="ChatSession\nhistory + what is settled", fillcolor="#fff8e1"];
+  Voice [label="Voice\nmicrophone + speaker", fillcolor="#e8f5e9"];
+  Services [label="Services\nkeys, models, provider choice", fillcolor="#fff8e1"];
+  LLM [label="OpenRouterClient\nprompt, JSON schema, retries", fillcolor="#e3f2fd"];
+  Speech [label="ISpeechService\ntranscribe, speak", fillcolor="#e3f2fd"];
+  Model [label="Chat model\nOpenRouter", shape=box3d, fillcolor="#fce4ec"];
+  Audio [label="Speech models\nOpenRouter or ElevenLabs", shape=box3d, fillcolor="#fce4ec"];
 
-  subgraph cluster_core {
-    label="SnakeGame.Core (no console, unit-tested)"; labeljust=l; style="rounded,dashed"; color="#1565c0"; fontname="Helvetica"; fontsize=13;
-    SpeechDetector [label="SpeechDetector\nlevel -> started / ended", fillcolor="#e3f2fd"];
-    SetupAnswers [label="SetupAnswers\nspoken answer -> mode", fillcolor="#e3f2fd"];
-    SettingsDraft [label="SettingsDraft\nsix topics, Merge, Describe", fillcolor="#e3f2fd"];
-    OpenRouterClient [label="OpenRouterClient\nprompt, JSON schema, retries", fillcolor="#e3f2fd"];
-    ChatReply [label="ChatReply\nParse, Unwrap", fillcolor="#e3f2fd"];
-    ISpeechService [label="ISpeechService\nTranscribe, Speak", style="rounded,filled,bold", fillcolor="#e3f2fd"];
-    ORAudio [label="OpenRouterAudioClient", fillcolor="#e3f2fd"];
-    ELabs [label="ElevenLabsClient", fillcolor="#e3f2fd"];
-  }
-
-  OR_chat [label="OpenRouter\nchat completions", shape=box3d, fillcolor="#fce4ec"];
-  OR_audio [label="OpenRouter\nspeech-to-text, text-to-speech", shape=box3d, fillcolor="#fce4ec"];
-  EL [label="ElevenLabs\nspeech-to-text, text-to-speech", shape=box3d, fillcolor="#fce4ec"];
-
-  ChatbotTab -> VoiceScreen;
-  ChatbotTab -> ChatSession [label=" Ask"];
-  VoiceScreen -> ChatbotTab [label=" Ask(heard text)", style=dashed, constraint=false];
-  VoiceScreen -> SpeechDetector;
-  MenuVoice -> SpeechDetector;
-  MenuVoice -> SetupAnswers;
-  VoiceScreen -> Voice;
-  MenuVoice -> Voice;
-  ChatSession -> Services [label=" ChatFunc"];
-  ChatSession -> SettingsDraft [constraint=false];
-  Voice -> Services [label=" Speech()"];
-  Services -> OpenRouterClient;
-  Services -> ISpeechService;
-  OpenRouterClient -> ChatReply;
-  ChatReply -> SettingsDraft;
-  ISpeechService -> ORAudio [style=dashed, arrowhead=empty];
-  ISpeechService -> ELabs [style=dashed, arrowhead=empty];
-  OpenRouterClient -> OR_chat;
-  ORAudio -> OR_audio;
-  ELabs -> EL;
+  Screens -> Chat [label=" typed or\n heard text"];
+  Screens -> Voice [label=" mic, playback"];
+  Chat -> Services;
+  Voice -> Services;
+  Services -> LLM;
+  Services -> Speech;
+  LLM -> Model;
+  Speech -> Audio;
 }

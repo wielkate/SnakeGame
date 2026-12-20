@@ -9,7 +9,7 @@ sequenceDiagram
   Note over S: cut to 300 characters, add to history
   S->>C: history and SettingsDraft
   Note over C: system prompt = rules + ranges + what is settled
-  C->>M: POST with JSON schema (reply + 7 setting fields)
+  C->>M: POST with JSON schema (reply + 7 setting fields = 6 topics, size is height and width)
   M-->>C: JSON answer
   Note over C,M: retried on timeout, 408, 429, 5xx
   Note over C: ChatReply.Parse removes control characters and unwraps leaked settings
