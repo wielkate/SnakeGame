@@ -40,8 +40,17 @@ internal static class Runner
         IReadOnlyList<EvalCase> cases,
         int runs,
         TextWriter log,
-        CancellationToken cancellationToken) =>
-        RunAllAsync(model, cases, runs, log, cancellationToken, (c, run, token) => AskAsync(model, client, c, run, token));
+        CancellationToken cancellationToken,
+        Pacer? pacer = null) =>
+        RunAllAsync(model, cases, runs, log, cancellationToken, async (c, run, token) =>
+        {
+            if (pacer is not null)
+            {
+                await pacer.WaitAsync(token);
+            }
+
+            return await AskAsync(model, client, c, run, token);
+        });
 
     /// <summary>
     /// The loop behind every eval: each case <paramref name="runs"/> times in a row, until <paramref name="ask"/> says to stop.
@@ -119,6 +128,9 @@ internal static class Runner
         new(model, caseId, run, Elapsed(started), 0, 0, 0, null, [], error);
 
     internal static double Elapsed(long started) => Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+
+    /// <summary>A duration in the units of <see cref="Stopwatch.GetTimestamp"/>.</summary>
+    internal static long Ticks(TimeSpan time) => (long)(time.TotalSeconds * Stopwatch.Frequency);
 
     private static string Line(string model, int done, int total, int run, Observation o)
     {

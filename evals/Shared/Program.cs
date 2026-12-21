@@ -10,7 +10,7 @@ internal static class Program
     private const string Usage = """
         Scores how well models on OpenRouter turn plain-language descriptions into game settings.
 
-          dotnet run --project evals -- [--chat] [--models a,b] [--runs N]   (from the repository root)
+          dotnet run --project evals -- [--chat] [--models a,b] [--runs N] [--cases N] [--per-minute N]   (from the repository root)
           $env:OPENROUTER_API_KEY = "your-key"                               (PowerShell)
 
           --chat         play the scripted setup chats in chat-cases.json, as the game does, instead of
@@ -18,11 +18,14 @@ internal static class Program
           --models a,b   OpenRouter model ids to compare, such as google/gemini-2.5-flash-lite.
                          Default: the list in models.json, which also holds the prices behind the cost column
           --runs N       times each case is asked per model. Default 1
+          --cases N      only the first N cases. Default: all
+          --per-minute N after every N requests, wait 60 s before the next. Default: no waiting
 
         One-shot: every case is one request per run. With --chat every case is one whole chat per run, and
         every turn of it is a request, so the "requests" in the report are chats. Retries are off.
-        Mind the rate limits yourself.
+        Models are run one after another, and each case is repeated before the next one starts.
         One report per model is printed and saved in evals/results/call/<model>/ (evals/results/chat/<model>/ with --chat).
+        With two or more models, a side-by-side comparison is also saved in evals/results/call/ (or chat/).
         """;
 
     private static async Task<int> Main(string[] args)
@@ -30,8 +33,18 @@ internal static class Program
         string[]? models = null;
         var runs = 1;
         var chat = false;
+        int? caseLimit = null;
+        int? perMinute = null;
         var i = 0;
         string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value.");
+
+        int Positive()
+        {
+            var option = args[i];
+            return int.TryParse(Next(), NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= 1
+                ? number
+                : throw new ArgumentException($"{option} needs a whole number of at least 1.");
+        }
 
         try
         {
@@ -43,11 +56,13 @@ internal static class Program
                         models = Next().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                         break;
                     case "--runs":
-                        if (!int.TryParse(Next(), NumberStyles.None, CultureInfo.InvariantCulture, out runs) || runs < 1)
-                        {
-                            throw new ArgumentException("--runs needs a whole number of at least 1.");
-                        }
-
+                        runs = Positive();
+                        break;
+                    case "--cases":
+                        caseLimit = Positive();
+                        break;
+                    case "--per-minute":
+                        perMinute = Positive();
                         break;
                     case "--chat":
                         chat = true;
@@ -60,7 +75,7 @@ internal static class Program
                 }
             }
 
-            return await RunAsync(models, runs, chat);
+            return await RunAsync(models, runs, chat, caseLimit, perMinute);
         }
         catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or JsonException)
         {
@@ -69,13 +84,14 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunAsync(string[]? models, int runs, bool chat)
+    private static async Task<int> RunAsync(string[]? models, int runs, bool chat, int? caseLimit, int? perMinute)
     {
         Console.OutputEncoding = Encoding.UTF8;
 
         // The chats and the one-shot descriptions go through the same stats and report, which only need a case's id and category
-        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "Chat", "chat-cases.json")) : null;
-        var cases = chats?.Select(c => c.ToEvalCase()).ToList() ?? EvalDataset.Load(Path.Combine("evals", "Call", "cases.json"));
+        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "Chat", "chat-cases.json")).Take(caseLimit ?? int.MaxValue).ToList() : null;
+        var cases = chats?.Select(c => c.ToEvalCase()).ToList()
+            ?? EvalDataset.Load(Path.Combine("evals", "Call", "cases.json")).Take(caseLimit ?? int.MaxValue).ToList();
         var prices = LoadModels(Path.Combine("evals", "Shared", "models.json"));
         models ??= prices.Keys.ToArray();
 
@@ -98,6 +114,9 @@ internal static class Program
             ? $"{cases.Count} cases x {runs} run(s) = {requests} requests per model, {models.Length} model(s)."
             : $"{cases.Count} chats x {runs} run(s) = {requests} requests (one per turn) per model, {models.Length} model(s).");
 
+        // One for the whole run: the limit belongs to the account, not to a model
+        var pacer = perMinute is { } limit ? new Pacer(limit, Console.Error) : null;
+
         var startedAt = DateTimeOffset.UtcNow;
         var modelRuns = new List<ModelRun>();
         foreach (var model in models)
@@ -105,8 +124,8 @@ internal static class Program
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             var client = new OpenRouterClient(http, key, model, attempts: 1);
             var run = chats is null
-                ? await Runner.RunAsync(model, client, cases, runs, Console.Error, cancellation.Token)
-                : await ChatRunner.RunAsync(model, client, chats, runs, Console.Error, cancellation.Token);
+                ? await Runner.RunAsync(model, client, cases, runs, Console.Error, cancellation.Token, pacer)
+                : await ChatRunner.RunAsync(model, client, chats, runs, Console.Error, cancellation.Token, pacer);
             modelRuns.Add(run with { Price = prices.GetValueOrDefault(model) });
 
             if (cancellation.IsCancellationRequested)
@@ -130,11 +149,20 @@ internal static class Program
             Console.Error.WriteLine($"Saved {stem}.md and {stem}.json");
         }
 
+        if (modelRuns.Count > 1)
+        {
+            var comparison = Report.Markdown(startedAt, runs, modelRuns.Select(r => Stats.ForModel(r, cases)).ToList());
+            var path = Path.Combine(outDir, $"comparison-{stamp}.md");
+            await File.WriteAllTextAsync(path, comparison);
+            Console.Error.WriteLine($"Saved {path}");
+        }
+
         return modelRuns.Any(r => r.StoppedBecause is not null) ? 1 : 0;
     }
 
+    // ':' as in ":free" is allowed on Linux and macOS, but Windows could not check out a committed report
     private static string FileName(string model) =>
-        string.Concat(model.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+        string.Concat(model.Select(c => c == ':' || Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
 
     private sealed record ModelsFile(Dictionary<string, ModelEntry>? Models);
 

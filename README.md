@@ -162,6 +162,20 @@ A chat passes when, after its last turn:
 
 The chats cover gathering settings over several turns or in one message, changing one's mind, asking the model to choose, small talk and off-topic questions, prompt injection, another language, and a late change after six topics were settled. In the report one "request" is one whole chat, so its latency and tokens cover every turn. Reports go to `evals/results/chat/<model>/`.
 
+#### Comparing with a free model
+
+`scripts/chat-evals.cs` compares the game's default model, `google/gemini-2.5-flash-lite`, with the free `nvidia/nemotron-3.5-super-vl:free`. It plays every chat 5 times on one model, then on the other, and waits 60 s after every 20 requests. Besides one report per model it saves a side-by-side `evals/results/chat/comparison-<time>.md`.
+
+```powershell
+dotnet run scripts/chat-evals.cs
+
+# Options given here replace the script's own
+dotnet run scripts/chat-evals.cs -- --cases 4
+dotnet run scripts/chat-evals.cs -- --models nvidia/nemotron-3.5-super-vl:free
+```
+
+A request is one turn, not one chat: all 16 chats 5 times are 185 requests per model (at least 9 minutes of waiting each), and the first 4 are 60. OpenRouter allows free models 20 requests a minute and 50 a day, or 1000 a day once you have bought $10 of credits ([limits](https://openrouter.ai/docs/api/reference/limits)). A model stops at the first HTTP 429, and its report covers what was asked until then.
+
 ### Eval results (2026-12-13)
 51 cases × 5 times (255 requests per model). These runs predate the move to OpenRouter and went straight to the Gemini API, so latency and cost may differ through OpenRouter.
 
