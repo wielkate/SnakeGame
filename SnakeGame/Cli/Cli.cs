@@ -111,7 +111,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
 
         In the game: the arrow keys steer.
-        In the menu and the setups, Esc goes on to the next setup. With a mode flag it leaves instead.
+        In the setups, Esc goes on to the next one. Ctrl+C quits.
         """;
 
     private static string SetHelp => $"""
@@ -321,11 +321,6 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         try
         {
             var settings = direct ? defaults : await SetUpAsync(chosen.Count == 1 ? chosen[0] : null, services, defaults);
-            if (settings == null)
-            {
-                return 0;
-            }
-
             var (gameColumns, gameRows) = ConsoleGame.RequiredSize(settings);
             if (Console.WindowWidth < gameColumns || Console.WindowHeight < gameRows)
             {
@@ -361,10 +356,10 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
     };
 
     /// <summary>
-    /// The settings to play with, or null when the player left. With no mode the menu comes first, once.
-    /// Esc goes round the setups (manual, typing, voice), and each one starts afresh. A mode given as a flag is left by Esc.
+    /// The settings to play with. With no mode the menu comes first, once.
+    /// Esc goes round the setups (manual, typing, voice), and each one starts afresh. A mode flag only picks the first one.
     /// </summary>
-    private static async Task<GameSettings?> SetUpAsync(SetupMode? flag, Services services, GameSettings defaults)
+    private static async Task<GameSettings> SetUpAsync(SetupMode? flag, Services services, GameSettings defaults)
     {
         var mode = flag ?? Menu.Choose(services);
         var asked = true; // the first mode was asked for, so a missing key is an error; going round, a mode without a key is skipped
@@ -389,10 +384,6 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             if (settings != null)
             {
                 return settings;
-            }
-            if (flag != null)
-            {
-                return null;
             }
             mode = Next(mode);
             Sounds.pickSound.Play();
