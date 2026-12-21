@@ -10,7 +10,7 @@ internal static class Program
     private const string Usage = """
         Scores how well models on OpenRouter turn plain-language descriptions into game settings.
 
-          dotnet run --project evals -- [--chat] [--models a,b] [--runs N] [--cases N] [--per-minute N]   (from the repository root)
+          dotnet run --project evals -- [--chat] [--models a,b] [--runs N] [--per-minute N]   (from the repository root)
           $env:OPENROUTER_API_KEY = "your-key"                               (PowerShell)
 
           --chat         play the scripted setup chats in chat-cases.json, as the game does, instead of
@@ -18,7 +18,6 @@ internal static class Program
           --models a,b   OpenRouter model ids to compare, such as google/gemini-2.5-flash-lite.
                          Default: the list in models.json, which also holds the prices behind the cost column
           --runs N       times each case is asked per model. Default 1
-          --cases N      only the first N cases. Default: all
           --per-minute N after every N requests, wait 60 s before the next. Default: no waiting
 
         One-shot: every case is one request per run. With --chat every case is one whole chat per run, and
@@ -33,7 +32,6 @@ internal static class Program
         string[]? models = null;
         var runs = 1;
         var chat = false;
-        int? caseLimit = null;
         int? perMinute = null;
         var i = 0;
         string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{args[i]} needs a value.");
@@ -58,9 +56,6 @@ internal static class Program
                     case "--runs":
                         runs = Positive();
                         break;
-                    case "--cases":
-                        caseLimit = Positive();
-                        break;
                     case "--per-minute":
                         perMinute = Positive();
                         break;
@@ -75,7 +70,7 @@ internal static class Program
                 }
             }
 
-            return await RunAsync(models, runs, chat, caseLimit, perMinute);
+            return await RunAsync(models, runs, chat, perMinute);
         }
         catch (Exception e) when (e is ArgumentException or InvalidDataException or IOException or JsonException)
         {
@@ -84,14 +79,14 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunAsync(string[]? models, int runs, bool chat, int? caseLimit, int? perMinute)
+    private static async Task<int> RunAsync(string[]? models, int runs, bool chat, int? perMinute)
     {
         Console.OutputEncoding = Encoding.UTF8;
 
         // The chats and the one-shot descriptions go through the same stats and report, which only need a case's id and category
-        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "Chat", "chat-cases.json")).Take(caseLimit ?? int.MaxValue).ToList() : null;
+        var chats = chat ? ChatDataset.Load(Path.Combine("evals", "Chat", "chat-cases.json")) : null;
         var cases = chats?.Select(c => c.ToEvalCase()).ToList()
-            ?? EvalDataset.Load(Path.Combine("evals", "Call", "cases.json")).Take(caseLimit ?? int.MaxValue).ToList();
+            ?? EvalDataset.Load(Path.Combine("evals", "Call", "cases.json"));
         var prices = LoadModels(Path.Combine("evals", "Shared", "models.json"));
         models ??= prices.Keys.ToArray();
 

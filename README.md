@@ -170,11 +170,11 @@ The chats cover gathering settings over several turns or in one message, changin
 dotnet run scripts/chat-evals.cs
 
 # Options given here replace the script's own
-dotnet run scripts/chat-evals.cs -- --cases 4
+dotnet run scripts/chat-evals.cs -- --runs 1
 dotnet run scripts/chat-evals.cs -- --models nvidia/nemotron-3.5-super-vl:free
 ```
 
-A request is one turn, not one chat: all 16 chats 5 times are 185 requests per model (at least 9 minutes of waiting each), and the first 4 are 60. OpenRouter allows free models 20 requests a minute and 50 a day, or 1000 a day once you have bought $10 of credits ([limits](https://openrouter.ai/docs/api/reference/limits)). A model stops at the first HTTP 429, and its report covers what was asked until then.
+A request is one turn, not one chat: all 16 chats 5 times are 185 requests per model (at least 9 minutes of waiting each). OpenRouter allows free models 20 requests a minute and 50 a day, or 1000 a day once you have bought $10 of credits ([limits](https://openrouter.ai/docs/api/reference/limits)). A model stops at the first HTTP 429, and its report covers what was asked until then.
 
 ### Eval results (2026-12-13)
 51 cases × 5 times (255 requests per model). These runs predate the move to OpenRouter and went straight to the Gemini API, so latency and cost may differ through OpenRouter.
