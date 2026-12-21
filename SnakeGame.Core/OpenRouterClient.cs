@@ -96,7 +96,7 @@ public sealed class OpenRouterClient
 
     /// <summary>Same as <see cref="GetSettingsAsync"/>, and also reports the tokens used.</summary>
     public async Task<OpenRouterResult> GenerateAsync(string description, CancellationToken cancellationToken = default) =>
-        ReadResult(await PostAsync(Payload(Instructions, new[] { Message("user", description) }, "game_settings", Schema), cancellationToken));
+        ReadResult(await AskAsync(Instructions, new[] { Message("user", description) }, "game_settings", Schema, cancellationToken));
 
     /// <summary>
     /// Answers the last message of a setup chat. <paramref name="history"/> holds the whole chat so far and ends with the player.
@@ -110,10 +110,26 @@ public sealed class OpenRouterClient
     public async Task<OpenRouterChatResult> ChatWithUsageAsync(IReadOnlyList<ChatTurn> history, SettingsDraft? settled = null, CancellationToken cancellationToken = default)
     {
         var messages = history.Select(turn => Message(turn.FromPlayer ? "user" : "assistant", turn.Text)).ToArray();
-        var body = await PostAsync(Payload($"{ChatInstructions} {(settled ?? new SettingsDraft()).Describe()}", messages, "setup_chat_reply", ChatSchema), cancellationToken);
+        var body = await AskAsync($"{ChatInstructions} {(settled ?? new SettingsDraft()).Describe()}", messages, "setup_chat_reply", ChatSchema, cancellationToken);
         var reply = ChatReply.Parse(ReadText(body));
         var (prompt, output, thoughts) = ReadUsage(body);
         return new OpenRouterChatResult(reply, prompt, output, thoughts);
+    }
+
+    // Some models, mostly free ones, have JSON mode but no structured output, and OpenRouter answers 404.
+    // Those are asked again for plain JSON, with the schema written into the instructions.
+    private async Task<string> AskAsync(string instructions, object[] messages, string schemaName, object schema, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var format = new { type = "json_schema", json_schema = new { name = schemaName, strict = false, schema } };
+            return await PostAsync(Payload(instructions, messages, format), cancellationToken);
+        }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound && e.Message.Contains("requested parameters"))
+        {
+            var described = $"{instructions} Answer with one JSON object only, matching this JSON schema: {JsonSerializer.Serialize(schema)}";
+            return await PostAsync(Payload(described, messages, new { type = "json_object" }), cancellationToken);
+        }
     }
 
     // Retries timeouts, dropped connections, 408, 429 and 5xx. Other errors (bad key, bad request) fail at once.
@@ -166,12 +182,12 @@ public sealed class OpenRouterClient
     private static object Message(string role, string content) => new { role, content };
 
     // The instructions travel apart from what the player typed, as the system message.
-    // require_parameters keeps OpenRouter from routing to a provider that would ignore the JSON schema.
-    private object Payload(string instructions, object[] messages, string schemaName, object schema) => new
+    // require_parameters keeps OpenRouter from routing to a provider that would ignore the response format.
+    private object Payload(string instructions, object[] messages, object format) => new
     {
         model,
         messages = messages.Prepend(Message("system", instructions)).ToArray(),
-        response_format = new { type = "json_schema", json_schema = new { name = schemaName, strict = false, schema } },
+        response_format = format,
         provider = new { require_parameters = true },
     };
 

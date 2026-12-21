@@ -74,6 +74,26 @@ public class OpenRouterClientTests
     }
 
     [Fact]
+    public async Task Asks_for_plain_json_when_no_provider_takes_the_schema()
+    {
+        var handler = new FakeHandler(
+            () => new(HttpStatusCode.NotFound)
+            {
+                Content = new StringContent("""{ "error": { "message": "No endpoints found that can handle the requested parameters." } }"""),
+            },
+            () => Answer("""{ "speed": "Slow" }"""));
+
+        var settings = await NewClient(handler).GetSettingsAsync("slow");
+
+        using var body = JsonDocument.Parse(handler.Bodies.Last());
+        var root = body.RootElement;
+        Assert.Equal(Speed.Slow, settings.Speed);
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.Equal("json_object", root.GetProperty("response_format").GetProperty("type").GetString());
+        Assert.Contains("boardHeight", root.GetProperty("messages")[0].GetProperty("content").GetString());
+    }
+
+    [Fact]
     public async Task Sends_the_model_it_was_given()
     {
         var handler = new FakeHandler(() => Answer("{}"));
