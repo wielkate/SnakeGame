@@ -58,6 +58,8 @@ snake-game play --ai-typing         # describe the game you want
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
+On macOS, `./scripts/setup-mac.sh` (run after cloning) installs the SDK and ffmpeg if they are missing, with [Homebrew](https://brew.sh), which it also installs if needed.
+
 ```bash
 git clone https://github.com/wielkate/SnakeGame.git
 cd SnakeGame
