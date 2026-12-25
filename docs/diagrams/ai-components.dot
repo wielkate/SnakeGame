@@ -1,0 +1,23 @@
+digraph G {
+  rankdir=TB; fontname="Helvetica"; nodesep=0.45; ranksep=0.6; bgcolor="white";
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, color="#888888", margin="0.2,0.12"];
+  edge [fontname="Helvetica", fontsize=11, color="#555555"];
+
+  Screens [label="Screens\nChatbotTab, VoiceScreen, MenuVoice\n(draw, read keys, run turns)", fillcolor="#e8f5e9"];
+  Chat [label="ChatSession\nhistory + what is settled", fillcolor="#fff8e1"];
+  Voice [label="Voice\nmicrophone + speaker", fillcolor="#e8f5e9"];
+  Services [label="Services\nkeys, models, provider choice", fillcolor="#fff8e1"];
+  LLM [label="OpenRouterClient\nprompt, JSON schema, retries", fillcolor="#e3f2fd"];
+  Speech [label="ISpeechService\ntranscribe, speak", fillcolor="#e3f2fd"];
+  Model [label="Chat model\nOpenRouter", shape=box3d, fillcolor="#fce4ec"];
+  Audio [label="Speech models\nOpenRouter or ElevenLabs", shape=box3d, fillcolor="#fce4ec"];
+
+  Screens -> Chat [label=" typed or\n heard text"];
+  Screens -> Voice [label=" mic, playback"];
+  Chat -> Services;
+  Voice -> Services;
+  Services -> LLM;
+  Services -> Speech;
+  LLM -> Model;
+  Speech -> Audio;
+}

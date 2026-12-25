@@ -12,6 +12,10 @@
         "google/gemini-2.5-flash-lite": {
             "inputPricePerMillion": 0.10,
             "outputPricePerMillion": 0.40
+        },
+        "nvidia/nemotron-3.5-super-vl:free": {
+            "inputPricePerMillion": 0,
+            "outputPricePerMillion": 0
         }
     }
 }
