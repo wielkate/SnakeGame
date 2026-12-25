@@ -6,7 +6,7 @@ namespace SnakeGame;
 /// <summary>The commands of the <c>snake-game</c> program: help, play, set and config.</summary>
 internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error, TextReader input, Func<string, string?>? environment = null)
 {
-    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "ai-player", "help" };
+    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "ai-player", "ai-waits", "help" };
     private static readonly IReadOnlySet<string> NoFlags = new HashSet<string> { "help" };
 
     /// <summary>The order Esc goes round the setups, as in the menu.</summary>
@@ -98,7 +98,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         """;
 
     private static string PlayHelp => $"""
-        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [--ai-player] [options]
+        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [--ai-player [--ai-waits]] [options]
 
         Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
         With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
@@ -110,7 +110,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
         Watching the AI:
           --ai-player    A local model steers the snake instead of you (Ollama or LM Studio, see local-ai-url
-                         and local-ai-model). The rest of the game is as without it.
+                         and local-ai-model). The game keeps its speed: until the model answers, the snake goes straight.
+          --ai-waits     With --ai-player: the game stands still until the model answers
 
         Options, for this game only (they beat the config file):
         {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
@@ -350,7 +351,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             do
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                again = new ConsoleGame(settings, ai).Play();
+                again = new ConsoleGame(settings, ai, args.Flags.Contains("ai-waits")).Play();
             }
             while (again);
         }

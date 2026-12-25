@@ -1,3 +1,4 @@
+using System.Globalization;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
@@ -23,13 +24,15 @@ namespace SnakeGame
         private readonly TurnQueue turns;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
         private readonly AiPlayer? ai; // only with --ai-player: the model steers instead of the arrows
+        private readonly bool aiWaits; // the game stands still until the model answers
         private readonly int fallbacksBefore;
         private int scoreTop;
         private int statusRow;
 
-        internal ConsoleGame(GameSettings settings, AiPlayer? ai = null)
+        internal ConsoleGame(GameSettings settings, AiPlayer? ai = null, bool aiWaits = false)
         {
             this.ai = ai;
+            this.aiWaits = aiWaits;
             fallbacksBefore = ai?.Fallbacks ?? 0;
             this.settings = settings;
             // The walls take two rows, and one column of the double-width grid
@@ -56,6 +59,14 @@ namespace SnakeGame
             var direction = game.Direction;
             var flash = 0;
 
+            if (ai != null && !aiWaits)
+            {
+                // The clock starts with the model's first move, so that loading does not crash the snake
+                ai.Stop();
+                ai.Ask(game);
+                ai.WaitForAnswerAsync().GetAwaiter().GetResult();
+            }
+
             while (!game.IsOver)
             {
                 var started = Environment.TickCount64;
@@ -66,8 +77,7 @@ namespace SnakeGame
                 }
                 else
                 {
-                    // The game waits for the model: nobody else is playing
-                    direction = ai.NextMoveAsync(game).GetAwaiter().GetResult();
+                    direction = aiWaits ? ai.NextMoveAsync(game).GetAwaiter().GetResult() : ai.Steer(game);
                     DrawStatus();
                 }
                 var tail = game.Snake.Last();
@@ -76,6 +86,7 @@ namespace SnakeGame
 
                 if (result is TickResult.HitWall or TickResult.HitSelf or TickResult.HitObstacle)
                 {
+                    ai?.Stop();
                     DrawCrash();
                     return ShowGameOver(result);
                 }
@@ -101,7 +112,13 @@ namespace SnakeGame
 
                 if (result == TickResult.Won)
                 {
+                    ai?.Stop();
                     return ShowGameOver(result);
+                }
+
+                if (!aiWaits)
+                {
+                    ai?.Ask(game);
                 }
 
                 // The time the model took counts towards the pause between moves
@@ -188,9 +205,12 @@ namespace SnakeGame
         private void DrawStatus()
         {
             var missed = (ai?.Fallbacks ?? 0) - fallbacksBefore;
+            var took = ai?.LastAnswerTime is { } time
+                ? $" {time.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} s"
+                : "";
             var status = ai == null ? "Arrows Steer"
-                : missed == 0 ? "AI plays"
-                : $"AI plays, {missed} no answer";
+                : missed == 0 ? $"AI plays{took}"
+                : $"AI{took}, {missed} no answer";
             WritePanelLine(statusRow, status, MUTED);
         }
 

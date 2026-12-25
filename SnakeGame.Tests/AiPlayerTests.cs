@@ -6,14 +6,14 @@ namespace SnakeGame.Tests;
 
 public class AiPlayerTests
 {
-    private sealed class FakeModel(Func<HttpResponseMessage> answer) : HttpMessageHandler
+    private sealed class FakeModel(Func<Task<HttpResponseMessage>> answer) : HttpMessageHandler
     {
         public List<string> Bodies { get; } = new();
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
-            return answer();
+            return await answer();
         }
     }
 
@@ -37,7 +37,7 @@ public class AiPlayerTests
     [Fact]
     public async Task The_model_gets_the_map_and_its_choice_is_made_even_into_a_wall()
     {
-        var model = new FakeModel(() => Says("""{"move":"left"}"""));
+        var model = new FakeModel(() => Task.FromResult(Says("""{"move":"left"}""")));
         var player = Player(model);
 
         var move = await player.NextMoveAsync(new Game(3, 3, 0, 0, new Random(1)));
@@ -49,7 +49,7 @@ public class AiPlayerTests
         Assert.Equal(
             "Heading: down\nHead: (x=0, y=1)\nFood: \nNext cell for each move:\n" +
             "- down to (x=0, y=2): empty\n- left to (x=-1, y=1): wall\n- right to (x=1, y=1): empty\n" +
-            "Map (columns are x, rows are y):\n     0  1  2\n  0  T  .  .\n  1  H  .  .\n  2  .  .  .",
+            "Map (one character a cell; the top line is x modulo 10, each row starts with its y):\n   012\n 0 T..\n 1 H..\n 2 ...",
             map);
     }
 
@@ -58,7 +58,7 @@ public class AiPlayerTests
     [InlineData("I would go right")]
     public async Task An_unusable_answer_is_replaced_by_a_safe_move(string content)
     {
-        var player = Player(new FakeModel(() => Says(content)));
+        var player = Player(new FakeModel(() => Task.FromResult(Says(content))));
 
         var move = await player.NextMoveAsync(new Game(10, 10, 1, 0, new Random(1)));
 
@@ -67,9 +67,29 @@ public class AiPlayerTests
     }
 
     [Fact]
+    public async Task Without_waiting_the_snake_goes_straight_until_the_answer_arrives()
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        var model = new FakeModel(() => answer.Task);
+        var player = Player(model);
+        var game = new Game(10, 10, 0, 0, new Random(1));
+
+        player.Ask(game);
+        Assert.Equal(Direction.Down, player.Steer(game));
+        player.Ask(game);
+        Assert.Equal(Direction.Down, player.Steer(game));
+
+        answer.SetResult(Says("""{"move":"right"}"""));
+        await player.WaitForAnswerAsync();
+
+        Assert.Equal(Direction.Right, player.Steer(game));
+        Assert.Single(model.Bodies);
+    }
+
+    [Fact]
     public async Task A_server_error_is_replaced_by_a_safe_move()
     {
-        var player = Player(new FakeModel(() => new HttpResponseMessage(HttpStatusCode.NotFound)));
+        var player = Player(new FakeModel(() => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound))));
 
         await player.NextMoveAsync(new Game(10, 10, 1, 0, new Random(1)));
 
