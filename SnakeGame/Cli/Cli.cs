@@ -6,7 +6,7 @@ namespace SnakeGame;
 /// <summary>The commands of the <c>snake-game</c> program: help, play, set and config.</summary>
 internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error, TextReader input, Func<string, string?>? environment = null)
 {
-    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "help" };
+    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "ai-player", "ai-waits", "help" };
     private static readonly IReadOnlySet<string> NoFlags = new HashSet<string> { "help" };
 
     /// <summary>The order Esc goes round the setups, as in the menu.</summary>
@@ -91,13 +91,14 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           snake-game play --ai-typing         Describe the game you want in a chat
           snake-game play --ai-voice          The same by talking (ffmpeg too, on macOS and Linux)
           snake-game play --manual            Set it up by hand
+          snake-game play --ai-player         Watch a model on your computer play
 
         Your defaults (snake color, board, fruits, obstacles ...), keys and models are in the config file.
         Edit it, or use 'snake-game set'. 'snake-game config path' says where it is.
         """;
 
     private static string PlayHelp => $"""
-        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
+        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [--ai-player [--ai-waits]] [options]
 
         Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
         With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
@@ -106,6 +107,11 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           --manual       Set the game up by hand, on a screen with a preview
           --ai-typing    Set it up by chatting with the AI (needs: snake-game set openrouter-api-key)
           --ai-voice     Set it up by talking (needs an OpenRouter key, and ffmpeg on macOS and Linux; ElevenLabs is used for the voice when its key is set)
+
+        Watching the AI:
+          --ai-player    A local model steers the snake instead of you (Ollama or LM Studio, see local-ai-url
+                         and local-ai-model). The game keeps its speed: until the model answers, the snake goes straight.
+          --ai-waits     With --ai-player: the game stands still until the model answers
 
         Options, for this game only (they beat the config file):
         {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
@@ -220,6 +226,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         "elevenlabs-stt-model" => ElevenLabsClient.DefaultTranscriptionModel,
         "elevenlabs-tts-model" => ElevenLabsClient.DefaultSpeechModel,
         "elevenlabs-voice" => ElevenLabsClient.DefaultVoice,
+        "local-ai-url" => LocalModelClient.DefaultUrl,
+        "local-ai-model" => LocalModelClient.DefaultModel,
         _ => null,
     };
 
@@ -317,6 +325,12 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             return 1;
         }
 
+        AiPlayer? ai = null;
+        if (args.Flags.Contains("ai-player") && (ai = await LoadLocalModelAsync(services)) == null)
+        {
+            return 1;
+        }
+
         Terminal.Enter();
         try
         {
@@ -337,7 +351,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             do
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                again = new ConsoleGame(settings).Play();
+                again = new ConsoleGame(settings, ai, args.Flags.Contains("ai-waits")).Play();
             }
             while (again);
         }
@@ -346,6 +360,31 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             Terminal.Leave();
         }
         return 0;
+    }
+
+    /// <summary>The AI player, or null after saying why the local model cannot be used.</summary>
+    private async Task<AiPlayer?> LoadLocalModelAsync(Services services)
+    {
+        var url = services.Lookup("local-ai-url")?.Value ?? LocalModelClient.DefaultUrl;
+        var model = services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel;
+        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) }; // the first answer waits for the model to load
+        var client = new LocalModelClient(http, url, model);
+
+        output.WriteLine($"Loading {model} from {url} ...");
+        try
+        {
+            if (await client.ChooseAsync("Heading: down\nNext cell for each move:\n- down: food\n- left: wall", new[] { Direction.Down, Direction.Left }) != null)
+            {
+                return new AiPlayer(client, TimeSpan.FromSeconds(10));
+            }
+            error.WriteLine($"snake-game: {model} did not answer with a move. Try another model: snake-game set local-ai-model <name>");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException or InvalidOperationException)
+        {
+            error.WriteLine($"snake-game: the local model cannot be used: {e.Message}");
+            error.WriteLine($"Is Ollama running, and the model there? Run: ollama pull {model}");
+        }
+        return null;
     }
 
     private static readonly (string Name, SetupMode Mode)[] ModeFlags =

@@ -77,9 +77,9 @@ public class SettingTests
     }
 
     [Fact]
-    public void The_five_models_and_the_two_keys_have_their_own_settings()
+    public void The_six_models_and_the_two_keys_have_their_own_settings()
     {
-        Assert.Equal(["openrouter-model", "openrouter-stt-model", "openrouter-tts-model", "elevenlabs-stt-model", "elevenlabs-tts-model"],
+        Assert.Equal(["openrouter-model", "openrouter-stt-model", "openrouter-tts-model", "elevenlabs-stt-model", "elevenlabs-tts-model", "local-ai-model"],
             Setting.All.Where(s => s.Section == Sections.Models).Select(s => s.Name));
         Assert.Equal(["openrouter-api-key", "elevenlabs-api-key"], Setting.All.Where(s => s.Section == Sections.Keys).Select(s => s.Name));
         Assert.Equal("a", Set("openrouter-stt-model", "a").OpenRouterSttModel);

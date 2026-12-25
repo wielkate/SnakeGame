@@ -58,6 +58,11 @@ internal sealed record Setting(
         Text("elevenlabs-tts-model", Sections.Models, $"ElevenLabs text-to-speech model, used when the ElevenLabs key is set (default {ElevenLabsClient.DefaultSpeechModel})", "ELEVENLABS_TTS_MODEL", secret: false,
             c => c.ElevenLabsTtsModel, (c, v) => c with { ElevenLabsTtsModel = v }),
 
+        Text("local-ai-url", Sections.Other, $"Server of the local model for 'play --vs-ai' (default {LocalModelClient.DefaultUrl}, Ollama; LM Studio: http://localhost:1234/v1)", "LOCAL_AI_URL", secret: false,
+            c => c.LocalAiUrl, (c, v) => c with { LocalAiUrl = v }),
+        Text("local-ai-model", Sections.Models, $"Local model that plays against you (default {LocalModelClient.DefaultModel})", "LOCAL_AI_MODEL", secret: false,
+            c => c.LocalAiModel, (c, v) => c with { LocalAiModel = v }),
+
         Text("elevenlabs-voice", Sections.Other, $"ElevenLabs voice id (default {ElevenLabsClient.DefaultVoice})", "ELEVENLABS_VOICE_ID", secret: false,
             c => c.ElevenLabsVoice, (c, v) => c with { ElevenLabsVoice = v }),
         Text("microphone", Sections.Other, "Microphone for voice mode: a device number or part of its name (Windows), or as ffmpeg names it: a PulseAudio source (Linux) or a device index (macOS). Empty: the system's",
