@@ -40,6 +40,17 @@ snake-game play --ai-typing         # describe the game you want
 - Keys, models and your favorite game settings are saved once in a config file
 - Sound effects, random food and obstacles spawning, and score tracking
 
+## A local model plays
+
+```bash
+ollama pull qwen3.5:4b
+snake-game play --ai-player
+```
+
+The game is the same as without the flag, but a model on your computer steers the snake. Every move it gets its head and the food as coordinates, what each move runs into, and a numbered map, and a JSON schema limits the answer to a direction. It decides by itself, so it can crash. The game waits for each answer. When there is none within 10 seconds, a safe move is made and counted in the side panel. Ctrl+C quits.
+
+LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` to the model you loaded.
+
 ## Tech stack
 
 - **Language:** C# (.NET 10); Figgle (the big title and score) and NAudio (voice on Windows only) are the packages in the game itself

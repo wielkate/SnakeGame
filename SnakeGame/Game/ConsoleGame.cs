@@ -22,10 +22,15 @@ namespace SnakeGame
         private readonly Game game;
         private readonly TurnQueue turns;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
+        private readonly AiPlayer? ai; // only with --ai-player: the model steers instead of the arrows
+        private readonly int fallbacksBefore;
         private int scoreTop;
+        private int statusRow;
 
-        internal ConsoleGame(GameSettings settings)
+        internal ConsoleGame(GameSettings settings, AiPlayer? ai = null)
         {
+            this.ai = ai;
+            fallbacksBefore = ai?.Fallbacks ?? 0;
             this.settings = settings;
             // The walls take two rows, and one column of the double-width grid
             game = new Game(settings.BoardWidth - 1, settings.BoardHeight - 2,
@@ -53,8 +58,18 @@ namespace SnakeGame
 
             while (!game.IsOver)
             {
-                ReadTurns();
-                direction = turns.Next(direction);
+                var started = Environment.TickCount64;
+                if (ai == null)
+                {
+                    ReadTurns();
+                    direction = turns.Next(direction);
+                }
+                else
+                {
+                    // The game waits for the model: nobody else is playing
+                    direction = ai.NextMoveAsync(game).GetAwaiter().GetResult();
+                    DrawStatus();
+                }
                 var tail = game.Snake.Last();
                 var oldHead = game.Head;
                 var result = game.Tick(direction);
@@ -89,7 +104,8 @@ namespace SnakeGame
                     return ShowGameOver(result);
                 }
 
-                Thread.Sleep(Theme.Delay(settings.Speed));
+                // The time the model took counts towards the pause between moves
+                Thread.Sleep((int)Math.Max(0, Theme.Delay(settings.Speed) - (Environment.TickCount64 - started)));
             }
 
             return false;
@@ -165,7 +181,17 @@ namespace SnakeGame
             }
 
             row++;
-            WritePanelLine(row, "Arrows Steer", MUTED);
+            statusRow = row;
+            DrawStatus();
+        }
+
+        private void DrawStatus()
+        {
+            var missed = (ai?.Fallbacks ?? 0) - fallbacksBefore;
+            var status = ai == null ? "Arrows Steer"
+                : missed == 0 ? "AI plays"
+                : $"AI plays, {missed} no answer";
+            WritePanelLine(statusRow, status, MUTED);
         }
 
         private (string Label, string Value)[] SettingRows() => new[]

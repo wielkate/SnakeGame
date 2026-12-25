@@ -124,6 +124,13 @@ public class Game
         cells[position.X, position.Y] = CellType.Fruit;
     }
 
+    /// <summary>Where a move in this direction would take the head.</summary>
+    internal Position Ahead(Position from, Direction direction) => Next(from, direction);
+
+    /// <summary>True when the snake can be on this cell after the next move: inside, and no obstacle or body.</summary>
+    internal bool IsOpen(Position p) =>
+        IsInside(p) && (this[p] is CellType.Free or CellType.Fruit || p == snake.Last!.Value);
+
     // Obstacles never touch each other or the walls, so every free cell stays reachable
     private void PlaceObstacles(int count)
     {
