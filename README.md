@@ -40,16 +40,26 @@ snake-game play --ai-typing         # describe the game you want
 - Keys, models and your favorite game settings are saved once in a config file
 - Sound effects, random food and obstacles spawning, and score tracking
 
-## A local model plays
+## Benchmark: two local models
 
 ```bash
 ollama pull qwen3.5:4b
-snake-game play --ai-player
+ollama pull gemma4:e4b
+snake-game play --bench
 ```
 
-The game is the same as without the flag, but a model on your computer steers the snake. Every move it gets its head and the food as coordinates, what each move runs into, and a numbered map, and a JSON schema limits the answer to a direction. It decides by itself, so it can crash. The game waits for each answer. When there is none within 10 seconds, a safe move is made and counted in the side panel. Ctrl+C quits.
+Two models play side by side, with a scoreboard between the boards. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails turns its board red and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
 
-LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` to the model you loaded.
+```bash
+snake-game play --bench --games 5 --models qwen3.5:4b,granite4.1:3b
+snake-game play --bench --headless   # no boards, one line per finished game
+```
+
+30 games are played unless `--games` says otherwise. Each model's fruits, moves, time, p95 latency, invalid answers and end reason go to `benchmark/<model>/` under the folder you run it from, as a CSV with one row per game and a Markdown summary. Both models must fit in memory together. They share the machine, so compare times only between runs on the same one.
+
+The boards need a terminal at least 128 columns wide at the default size (`--width 15 --height 15` needs 88).
+
+LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` and `local-ai-model-2` to the models you loaded.
 
 ## Tech stack
 

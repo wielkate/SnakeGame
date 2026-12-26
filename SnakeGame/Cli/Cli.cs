@@ -6,7 +6,7 @@ namespace SnakeGame;
 /// <summary>The commands of the <c>snake-game</c> program: help, play, set and config.</summary>
 internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error, TextReader input, Func<string, string?>? environment = null)
 {
-    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "ai-player", "help" };
+    private static readonly IReadOnlySet<string> PlayFlags = new HashSet<string> { "manual", "ai-typing", "ai-voice", "bench", "headless", "help" };
     private static readonly IReadOnlySet<string> NoFlags = new HashSet<string> { "help" };
 
     /// <summary>The order Esc goes round the setups, as in the menu.</summary>
@@ -91,14 +91,15 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           snake-game play --ai-typing         Describe the game you want in a chat
           snake-game play --ai-voice          The same by talking (ffmpeg too, on macOS and Linux)
           snake-game play --manual            Set it up by hand
-          snake-game play --ai-player         Watch a model on your computer play
+          snake-game play --bench             Two models on your computer play against each other
 
         Your defaults (snake color, board, fruits, obstacles ...), keys and models are in the config file.
         Edit it, or use 'snake-game set'. 'snake-game config path' says where it is.
         """;
 
     private static string PlayHelp => $"""
-        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [--ai-player] [options]
+        Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
+               snake-game play --bench [--models <left>,<right>] [--games <n>] [--headless] [options]
 
         Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
         With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
@@ -108,9 +109,12 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           --ai-typing    Set it up by chatting with the AI (needs: snake-game set openrouter-api-key)
           --ai-voice     Set it up by talking (needs an OpenRouter key, and ffmpeg on macOS and Linux; ElevenLabs is used for the voice when its key is set)
 
-        Watching the AI:
-          --ai-player    A local model steers the snake instead of you (Ollama or LM Studio, see local-ai-url
-                         and local-ai-model). The rest of the game is as without it.
+        Benchmark:
+          --bench        Two local models play side by side (Ollama or LM Studio; see local-ai-url,
+                         local-ai-model and local-ai-model-2). Results go to benchmark/<model>/.
+          --models a,b   The two models, for this run only
+          --games n      How many games (default {BenchRunner.DefaultGames})
+          --headless     Do not draw the boards: one line per finished game
 
         Options, for this game only (they beat the config file):
         {string.Join("\n", Setting.All.Where(s => s.IsGame).Select(s => $"  --{s.Name,-14} {s.Values,-20} {s.Description}"))}
@@ -227,6 +231,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         "elevenlabs-voice" => ElevenLabsClient.DefaultVoice,
         "local-ai-url" => LocalModelClient.DefaultUrl,
         "local-ai-model" => LocalModelClient.DefaultModel,
+        "local-ai-model-2" => LocalModelClient.DefaultSecondModel,
         _ => null,
     };
 
@@ -290,8 +295,19 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             throw new UsageException("Choose one: --manual, --ai-typing or --ai-voice.");
         }
 
+        var bench = args.Flags.Contains("bench");
+        var benchOnly = args.Options.Keys.Where(k => k is "models" or "games").Concat(args.Flags.Where(f => f == "headless")).FirstOrDefault();
+        if (!bench && benchOnly != null)
+        {
+            throw new UsageException($"--{benchOnly} goes with --bench.");
+        }
+        if (bench && chosen.Count > 0)
+        {
+            throw new UsageException("--bench takes no setup: set the board with options, such as --width.");
+        }
+
         var config = store.LoadOrCreate();
-        foreach (var (name, value) in args.Options)
+        foreach (var (name, value) in args.Options.Where(o => o.Key is not ("models" or "games")))
         {
             var setting = Setting.Find(name) is { IsGame: true } found
                 ? found
@@ -304,6 +320,11 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             {
                 throw new UsageException(e.Message.Replace(setting.Name, "--" + setting.Name, StringComparison.Ordinal));
             }
+        }
+
+        if (bench)
+        {
+            return await BenchAsync(args, config.GameDefaults(), new Services(config, environment));
         }
 
         if (!Terminal.IsInteractive)
@@ -321,12 +342,6 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         {
             error.WriteLine($"snake-game: this game needs a terminal of at least {columns} x {rows}, and yours is {Console.WindowWidth} x {Console.WindowHeight}.");
             error.WriteLine("Make the window bigger, or use a smaller board: snake-game play --width 15 --height 15");
-            return 1;
-        }
-
-        AiPlayer? ai = null;
-        if (args.Flags.Contains("ai-player") && (ai = await LoadLocalModelAsync(services)) == null)
-        {
             return 1;
         }
 
@@ -350,7 +365,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             do
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                again = new ConsoleGame(settings, ai).Play();
+                again = new ConsoleGame(settings).Play();
             }
             while (again);
         }
@@ -361,29 +376,104 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         return 0;
     }
 
-    /// <summary>The AI player, or null after saying why the local model cannot be used.</summary>
-    private async Task<AiPlayer?> LoadLocalModelAsync(Services services)
+    private async Task<int> BenchAsync(Args args, GameSettings settings, Services services)
     {
-        var url = services.Lookup("local-ai-url")?.Value ?? LocalModelClient.DefaultUrl;
-        var model = services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel;
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) }; // the first answer waits for the model to load
-        var client = new LocalModelClient(http, url, model);
-
-        output.WriteLine($"Loading {model} from {url} ...");
-        try
-        {
-            if (await client.ChooseAsync("Heading: down\nNext cell for each move:\n- down: food\n- left: wall", new[] { Direction.Down, Direction.Left }) != null)
+        var models = args.Options.TryGetValue("models", out var list)
+            ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : new[]
             {
-                return new AiPlayer(client, TimeSpan.FromSeconds(10));
-            }
-            error.WriteLine($"snake-game: {model} did not answer with a move. Try another model: snake-game set local-ai-model <name>");
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException or InvalidOperationException)
+                services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel,
+                services.Lookup("local-ai-model-2")?.Value ?? LocalModelClient.DefaultSecondModel,
+            };
+        if (models.Length != 2 || BenchReport.Folder(models[0]).Equals(BenchReport.Folder(models[1]), StringComparison.OrdinalIgnoreCase))
         {
-            error.WriteLine($"snake-game: the local model cannot be used: {e.Message}");
-            error.WriteLine($"Is Ollama running, and the model there? Run: ollama pull {model}");
+            throw new UsageException("The benchmark needs two different models: --models <left>,<right>");
         }
-        return null;
+        var games = BenchRunner.DefaultGames;
+        if (args.Options.TryGetValue("games", out var count) && (!int.TryParse(count, out games) || games < 1))
+        {
+            throw new UsageException("--games must be a number, 1 or more.");
+        }
+
+        var headless = args.Flags.Contains("headless");
+        if (!headless)
+        {
+            if (!Terminal.IsInteractive)
+            {
+                error.WriteLine("snake-game: the boards need a terminal. Add --headless to run without them.");
+                return 1;
+            }
+            var (columns, rows) = BenchScreen.RequiredSize(settings);
+            if (Console.WindowWidth < columns || Console.WindowHeight < rows)
+            {
+                error.WriteLine($"snake-game: the benchmark needs a terminal of at least {columns} x {rows}, and yours is {Console.WindowWidth} x {Console.WindowHeight}.");
+                error.WriteLine("Make the window bigger, use a smaller board (--width 15 --height 15), or add --headless.");
+                return 1;
+            }
+        }
+
+        var url = services.Lookup("local-ai-url")?.Value ?? LocalModelClient.DefaultUrl;
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) }; // the first answer waits for the model to load
+        using var quit = new CancellationTokenSource();
+        var messages = new StringWriter(); // written after the game screen is gone
+        var runner = new BenchRunner(http, url, models, settings, games, headless ? output : messages);
+
+        output.WriteLine($"Loading {models[0]} and {models[1]} from {url} ...");
+        if (await runner.LoadAsync() is { } problem)
+        {
+            error.WriteLine($"snake-game: {problem}");
+            return 1;
+        }
+
+        var done = false;
+        if (headless)
+        {
+            done = await runner.RunAsync(null, quit.Token);
+        }
+        else
+        {
+            Terminal.Enter();
+            var keys = WatchQuitKeysAsync(quit);
+            try
+            {
+                Terminal.Clear(Colors.BACKGROUND_GREEN);
+                done = await runner.RunAsync(new BenchScreen(settings, models), quit.Token);
+                if (done)
+                {
+                    // The last boards stay until the player has seen them
+                    await Task.Delay(Timeout.Infinite, quit.Token);
+                }
+            }
+            catch (OperationCanceledException) when (quit.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                quit.Cancel();
+                await keys;
+                Terminal.Leave();
+            }
+        }
+
+        output.Write(messages.ToString());
+        runner.WriteSaved();
+        return done || quit.IsCancellationRequested ? 0 : 1;
+    }
+
+    /// <summary>Cancels on Q or Esc.</summary>
+    private static async Task WatchQuitKeysAsync(CancellationTokenSource quit)
+    {
+        while (!quit.IsCancellationRequested)
+        {
+            while (Console.KeyAvailable)
+            {
+                if (Console.ReadKey(true).Key is ConsoleKey.Q or ConsoleKey.Escape)
+                {
+                    quit.Cancel();
+                }
+            }
+            await Task.Delay(50);
+        }
     }
 
     private static readonly (string Name, SetupMode Mode)[] ModeFlags =

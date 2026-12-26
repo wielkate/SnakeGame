@@ -20,6 +20,7 @@ internal sealed record AppConfig
 
     public string? LocalAiUrl { get; init; }
     public string? LocalAiModel { get; init; }
+    public string? LocalAiModel2 { get; init; }
 
     public string? ElevenLabsVoice { get; init; }
     public string? Microphone { get; init; }
@@ -53,6 +54,7 @@ internal sealed record AppConfig
             ElevenLabsVoice = ElevenLabsClient.DefaultVoice,
             LocalAiUrl = LocalModelClient.DefaultUrl,
             LocalAiModel = LocalModelClient.DefaultModel,
+            LocalAiModel2 = LocalModelClient.DefaultSecondModel,
         };
     }
 

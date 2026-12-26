@@ -2,35 +2,15 @@ using System.Text;
 
 namespace SnakeGame.Core;
 
-/// <summary>The snake that a local model steers. The model sees the whole board and decides by itself.</summary>
-public sealed class AiPlayer(LocalModelClient client, TimeSpan timeout)
+/// <summary>Asks a local model which way to steer. The model sees the whole board and decides by itself.</summary>
+public sealed class AiPlayer(LocalModelClient client)
 {
-    /// <summary>Moves the model was asked for and did not give in time or in a usable form.</summary>
-    public int Fallbacks { get; private set; }
-
-    /// <summary>
-    /// The model picks any move but straight back, also one that crashes.
-    /// When it gives no answer, the safe move with the most room is made.
-    /// </summary>
-    public async Task<Direction> NextMoveAsync(Game game, CancellationToken cancellationToken = default)
+    /// <summary>Any move but straight back, also one that crashes. Null when the answer names none.</summary>
+    /// <exception cref="HttpRequestException">The server cannot be reached or answers with an error.</exception>
+    public Task<Direction?> AskAsync(Game game, CancellationToken cancellationToken = default)
     {
         var moves = Enum.GetValues<Direction>().Where(d => !Game.AreOpposite(game.Direction, d)).ToList();
-
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(timeout);
-        try
-        {
-            if (await client.ChooseAsync(Describe(game), moves, limit.Token) is { } chosen)
-            {
-                return chosen;
-            }
-        }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-        }
-
-        Fallbacks++;
-        return MoveOptions.For(game).MaxBy(o => o.FreeCells)?.Direction ?? game.Direction;
+        return client.ChooseAsync(Describe(game), moves, cancellationToken);
     }
 
     /// <summary>

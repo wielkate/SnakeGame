@@ -8,6 +8,7 @@ public sealed class LocalModelClient(HttpClient http, string url = LocalModelCli
 {
     public const string DefaultUrl = "http://localhost:11434/v1"; // Ollama. LM Studio listens on port 1234.
     public const string DefaultModel = "qwen3.5:4b";
+    public const string DefaultSecondModel = "gemma4:e4b";
 
     private const string Instructions =
         "You play Snake on a grid. x grows to the right and y grows downwards, so up lowers y and down raises it. " +
