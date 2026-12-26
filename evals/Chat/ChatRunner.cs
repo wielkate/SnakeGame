@@ -23,11 +23,12 @@ internal static partial class ChatRunner
         IReadOnlyList<ChatCase> cases,
         int runs,
         TextWriter log,
-        CancellationToken cancellationToken) =>
-        Runner.RunAllAsync(model, cases, runs, log, cancellationToken, (c, run, token) => PlayAsync(model, client, c, run, token));
+        CancellationToken cancellationToken,
+        Pacer? pacer = null) =>
+        Runner.RunAllAsync(model, cases, runs, log, cancellationToken, (c, run, token) => PlayAsync(model, client, c, run, pacer, token));
 
     private static async Task<(Observation Observation, string? Stop)> PlayAsync(
-        string model, OpenRouterClient client, ChatCase c, int run, CancellationToken cancellationToken)
+        string model, OpenRouterClient client, ChatCase c, int run, Pacer? pacer, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
         var history = new List<ChatTurn>();
@@ -40,6 +41,12 @@ internal static partial class ChatRunner
         {
             for (; turn < c.Turns.Length; turn++)
             {
+                if (pacer is not null)
+                {
+                    // Moving the start forward keeps the wait out of the chat's latency
+                    started += Runner.Ticks(await pacer.WaitAsync(cancellationToken));
+                }
+
                 history.Add(new ChatTurn(true, c.Turns[turn]));
                 var result = await client.ChatWithUsageAsync(history, draft, cancellationToken);
 

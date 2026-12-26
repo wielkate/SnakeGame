@@ -75,15 +75,15 @@ Sound effects use the system's player: built in on Windows, `afplay` on macOS, `
 
 ## Commands
 
-| Command                | What it does                                                         |
-|------------------------|----------------------------------------------------------------------|
-| `snake-game play`              | Opens the menu (rain): choose manual, AI by typing or AI by voice |
-| `snake-game play --manual`     | Sets the game up by hand, with a board preview                    |
-| `snake-game play --ai-typing`  | Sets it up by chatting with the AI                                |
-| `snake-game play --ai-voice`   | Sets it up by talking (macOS and Linux need ffmpeg too)           |
-| `snake-game set <name> [value]`| Saves a setting in the config file                                |
-| `snake-game config [path]`     | Shows every setting, where its value comes from, and the file     |
-| `snake-game help [command]`    | Help                                                              |
+| Command                         | What it does                                                      |
+|---------------------------------|-------------------------------------------------------------------|
+| `snake-game play`               | Opens the menu (rain): choose manual, AI by typing or AI by voice |
+| `snake-game play --manual`      | Sets the game up by hand, with a board preview                    |
+| `snake-game play --ai-typing`   | Sets it up by chatting with the AI                                |
+| `snake-game play --ai-voice`    | Sets it up by talking (macOS and Linux need ffmpeg too)           |
+| `snake-game set <name> [value]` | Saves a setting in the config file                                |
+| `snake-game config [path]`      | Shows every setting, where its value comes from, and the file     |
+| `snake-game help [command]`     | Help                                                              |
 
 After the setup a loading screen comes, then the game. Game options without a mode (`snake-game play --obstacles 0`) skip all of that and start the game at once, with your defaults for everything you did not give. In the setups Esc goes on to the next one, also when a mode flag picked the first; Ctrl+C quits.
 
@@ -130,61 +130,37 @@ The file is `%APPDATA%\snakegame\config.toml` on Windows and `~/.config/snakegam
 
 On Windows voice mode uses the system's own audio, so nothing needs installing. On macOS and Linux the microphone is read through ffmpeg. If it picks the wrong one: `snake-game set microphone <name>` (part of the device name or its number on Windows, a PulseAudio source on Linux, a device index on macOS). If the microphone fails, the chat goes on by typing.
 
-## AI evals
+### AI eval results (2026-12-26)
 
-Run from the repository root:
-
-```powershell
-# Every case once on the models listed in evals/Shared/models.json
-dotnet run --project evals
-
-# Choose the models, and ask each case 5 times
-dotnet run --project evals --models google/gemini-3.1-flash-lite --runs 5
-```
-
-Every model gets a report in its own folder: `evals/results/call/<model>/`, with `/` in the model id written as `_`.
-
-### Chat evals
-
-The game's AI setup is a conversation, so a one-shot description does not cover it. `--chat` plays the scripted chats in `evals/Chat/chat-cases.json` the way the game does: the whole chat so far goes to the model on every turn, its answers are kept as it wrote them, and what it heard is merged into the settings.
+The game's AI setup is a conversation, so a one-shot description does not cover it.
+`scripts/chat-evals.cs` compares models the way the game does: the whole chat so far goes to the model on every turn, its answers are kept as it wrote them, and what it heard is merged into the settings.
 
 ```powershell
-# Every chat once on the models listed in evals/Shared/models.json
-dotnet run --project evals --chat
-
-# Choose the models, and play each chat 3 times
 dotnet run --project evals --chat --models google/gemini-3.1-flash-lite --runs 3
 ```
 
-A chat passes when, after its last turn:
+Each case was asked up to 5 time(s) per model. *Flaky* cases passed some runs and failed others. *Consistency* is the share of answers equal to the most common one. Errors count as failures. Tokens are prompt / output / thinking per request. Cost uses the prices in models.json, thinking counts as output, failed requests are left out.
 
-- the settings meet what the case expects (same syntax as `evals/Call/cases.json`; a topic nobody settled counts as its default),
-- the number of settled topics is exactly what the case says, which catches a model that fills in what the player never said,
-- every reply is at most two sentences, as the model is told.
+| Metric                     | google/gemini-3.5-flash-lite | google/gemini-3.1-flash-lite | google/gemini-2.5-flash-lite | nvidia/nemotron-3.5-super-vl:free |
+|----------------------------|-----------------------------:|-----------------------------:|-----------------------------:|----------------------------------:|
+| Cases                      |                           16 |                           16 |                           15 |                                16 |
+| Requests                   |                           80 |                           80 |                     73 of 80 |                                80 |
+| Pass rate                  |                          73% |                          74% |                          60% |                               24% |
+| Always pass                |                            6 |                            6 |                            6 |                                 0 |
+| Flaky                      |                           10 |                           10 |                            6 |                                11 |
+| Errors                     |                           19 |                           16 |                           10 |                                37 |
+| Consistency                |                          97% |                         100% |                          97% |                               70% |
+| Latency p50 / p95          |            3395 ms / 7840 ms |           3166 ms / 21265 ms |            1434 ms / 4457 ms |               25351 ms / 60030 ms |
+| Tokens in / out / thinking |                 814 / 85 / 0 |                 834 / 87 / 0 |                 862 / 68 / 0 |                  1015 / 89 / 1271 |
+| Cost of the run            |                      $0.0278 |                      $0.0217 |                      $0.0071 |                           $0.0000 |
+| Cost per request           |                     $0.00046 |                     $0.00034 |                     $0.00011 |                          $0.00000 |
 
-The chats cover gathering settings over several turns or in one message, changing one's mind, asking the model to choose, small talk and off-topic questions, prompt injection, another language, and a late change after six topics were settled. In the report one "request" is one whole chat, so its latency and tokens cover every turn. Reports go to `evals/results/chat/<model>/`.
-
-### Eval results (2026-12-13)
-51 cases × 5 times (255 requests per model). These runs predate the move to OpenRouter and went straight to the Gemini API, so latency and cost may differ through OpenRouter.
-
-|                                | gemini-3.1-flash-lite | gemini-3.5-flash-lite |
-|--------------------------------|----------------------:|----------------------:|
-| Pass rate                      |                   91% |                   93% |
-| Cases that always pass         |               46 / 51 |               47 / 51 |
-| Flaky cases                    |                     1 |                     1 |
-| Consistency                    |                   96% |                   96% |
-| Latency p50 / p95              |      841 ms / 7899 ms |       552 ms / 927 ms |
-| Slowest answer                 |                16.1 s |                 1.7 s |
-| Tokens in / out / thinking     |           77 / 61 / 0 |           77 / 65 / 0 |
-| Cost per request               |              $0.00011 |              $0.00019 |
-| Cost of the run (255 requests) |               $0.0283 |               $0.0474 |
-
-Gemini 3.5 is the better fit for an interactive game (latency), and 3.1 the cheaper one.
+# Verdict
+`google/gemini-3.1-flash-lite` is the best overall pick here leading in pass rate (74%), consistency (100%), and gathering/injection handling at a modest cost—though all models still suffer from heavy flakiness, error rates (16–37), and weak multilingual/memory scores.
+`nvidia/nemotron-3.5-super-vl:free` is not viable despite being free, and `google/gemini-2.5-flash-lite` is cut short by a 403 quota/key error.
 
 ### Resources
 
-1. [ASCII Characters](https://paulbourke.net/dataformats/asciiart/)
-2. [Jennifer E. Swofford](https://ascii.co.uk/art/snake)
-3. [Sounds](https://mixkit.co/free-sound-effects/)
-4. [Emoji](https://getemoji.com/)
-5. [Square symbols](https://www.i2symbol.com/symbols/square)
+1. [Sounds](https://mixkit.co/free-sound-effects/)
+2. [Emoji](https://getemoji.com/)
+3. [Square symbols](https://www.i2symbol.com/symbols/square)

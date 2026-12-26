@@ -1,0 +1,26 @@
+digraph G {
+  rankdir=LR; fontname="Helvetica"; nodesep=0.4; ranksep=0.6; bgcolor="white";
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#f4f4f4", color="#888888"];
+  edge [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  Player [label="Player\n(text or voice)", fillcolor="#e8f5e9"];
+  Loop [label="Agent loop\n(model + tool definitions)", fillcolor="#fff8e1"];
+  Model [label="Model\nOpenRouter", shape=box3d, fillcolor="#fce4ec"];
+  subgraph cluster_tools {
+    label="Tools the game would expose"; style="rounded,dashed"; color="#1565c0"; fontname="Helvetica"; fontsize=12;
+    T1 [label="set_speed / set_fruits /\nset_board_size / ...", fillcolor="#e3f2fd"];
+    T2 [label="choose_setup\n(menu answer)", fillcolor="#e3f2fd"];
+    T3 [label="start_game\n(refuses if topics open)", fillcolor="#e3f2fd"];
+    T4 [label="play_again / quit", fillcolor="#e3f2fd"];
+  }
+  Draft [label="SettingsDraft\n(source of truth)", fillcolor="#e3f2fd"];
+
+  Player -> Loop [label="message"];
+  Loop -> Model [label="1. history + tools"];
+  Model -> Loop [label="2. tool call(s)"];
+  Loop -> T1; Loop -> T2; Loop -> T3; Loop -> T4;
+  T1 -> Draft; T3 -> Draft [label="check"];
+  Draft -> Loop [label="3. tool result\n(clamped value, open topics)", style=dashed];
+  Loop -> Model [label="4. again, until no more calls", style=dashed];
+  Loop -> Player [label="final reply"];
+}
