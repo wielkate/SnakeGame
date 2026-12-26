@@ -1,0 +1,1471 @@
+{
+  "startedAt": "2026-12-21T18:58:10.8447724+00:00",
+  "runsPerCase": 5,
+  "models": [
+    {
+      "model": "nvidia/nemotron-3.5-super-vl:free",
+      "observations": [
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c01-one-topic-per-turn",
+          "run": 1,
+          "latencyMs": 56439.0054,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 3: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c01-one-topic-per-turn",
+          "run": 2,
+          "latencyMs": 98098.7237,
+          "promptTokens": 3157,
+          "outputTokens": 213,
+          "thoughtTokens": 3691,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 7,
+            "obstaclesNumber": 0,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c01-one-topic-per-turn",
+          "run": 3,
+          "latencyMs": 59520.4298,
+          "promptTokens": 3121,
+          "outputTokens": 206,
+          "thoughtTokens": 2377,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 26,
+            "boardWidth": 26,
+            "fruitsNumber": 7,
+            "obstaclesNumber": 0,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c01-one-topic-per-turn",
+          "run": 4,
+          "latencyMs": 60030.1625,
+          "promptTokens": 3160,
+          "outputTokens": 217,
+          "thoughtTokens": 2465,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 7,
+            "obstaclesNumber": 0,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c01-one-topic-per-turn",
+          "run": 5,
+          "latencyMs": 73689.9034,
+          "promptTokens": 3041,
+          "outputTokens": 179,
+          "thoughtTokens": 3187,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 7,
+            "obstaclesNumber": 0,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c02-everything-in-one-message",
+          "run": 1,
+          "latencyMs": 700.1905,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: HTTP 503: Provider returned error",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c02-everything-in-one-message",
+          "run": 2,
+          "latencyMs": 13587.3558,
+          "promptTokens": 412,
+          "outputTokens": 45,
+          "thoughtTokens": 716,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "snakeColor is Green, wanted White",
+            "boardColor is Dim, wanted Normal",
+            "boardHeight is 20, wanted 15",
+            "boardWidth is 25, wanted 15",
+            "fruitsNumber is 5, wanted 3",
+            "obstaclesNumber is 5, wanted 8",
+            "settled 1 topic(s), wanted 6"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c02-everything-in-one-message",
+          "run": 3,
+          "latencyMs": 30003.8166,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c02-everything-in-one-message",
+          "run": 4,
+          "latencyMs": 30010.2101,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c02-everything-in-one-message",
+          "run": 5,
+          "latencyMs": 8203.1778,
+          "promptTokens": 412,
+          "outputTokens": 23,
+          "thoughtTokens": 482,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "snakeColor is Green, wanted White",
+            "boardColor is Dim, wanted Normal",
+            "boardHeight is 20, wanted 15",
+            "boardWidth is 25, wanted 15",
+            "fruitsNumber is 5, wanted 3",
+            "obstaclesNumber is 5, wanted 8",
+            "settled 1 topic(s), wanted 6"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c03-changes-the-color-and-adds-a-speed",
+          "run": 1,
+          "latencyMs": 30005.1977,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c03-changes-the-color-and-adds-a-speed",
+          "run": 2,
+          "latencyMs": 31570.3148,
+          "promptTokens": 1313,
+          "outputTokens": 88,
+          "thoughtTokens": 1275,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c03-changes-the-color-and-adds-a-speed",
+          "run": 3,
+          "latencyMs": 30009.6883,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c03-changes-the-color-and-adds-a-speed",
+          "run": 4,
+          "latencyMs": 30005.4511,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c03-changes-the-color-and-adds-a-speed",
+          "run": 5,
+          "latencyMs": 20913.6614,
+          "promptTokens": 1328,
+          "outputTokens": 101,
+          "thoughtTokens": 789,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c04-corrects-a-number",
+          "run": 1,
+          "latencyMs": 44968.7805,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c04-corrects-a-number",
+          "run": 2,
+          "latencyMs": 727.4892,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: HTTP 503: Provider returned error",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c04-corrects-a-number",
+          "run": 3,
+          "latencyMs": 19568.9237,
+          "promptTokens": 850,
+          "outputTokens": 78,
+          "thoughtTokens": 881,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 6,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "settled 2 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c04-corrects-a-number",
+          "run": 4,
+          "latencyMs": 18624.3609,
+          "promptTokens": 839,
+          "outputTokens": 63,
+          "thoughtTokens": 758,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 6,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c04-corrects-a-number",
+          "run": 5,
+          "latencyMs": 17872.5873,
+          "promptTokens": 850,
+          "outputTokens": 87,
+          "thoughtTokens": 822,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 6,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [
+            "settled 2 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c05-widens-a-square-board",
+          "run": 1,
+          "latencyMs": 39972.3661,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c05-widens-a-square-board",
+          "run": 2,
+          "latencyMs": 30022.7051,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c05-widens-a-square-board",
+          "run": 3,
+          "latencyMs": 37679.6749,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c05-widens-a-square-board",
+          "run": 4,
+          "latencyMs": 52842.7924,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c05-widens-a-square-board",
+          "run": 5,
+          "latencyMs": 31546.2912,
+          "promptTokens": 873,
+          "outputTokens": 101,
+          "thoughtTokens": 1456,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 18,
+            "boardWidth": 24,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "settled 2 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c06-big-then-small",
+          "run": 1,
+          "latencyMs": 47835.0631,
+          "promptTokens": 859,
+          "outputTokens": 90,
+          "thoughtTokens": 2027,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [
+            "boardHeight is 28, wanted \u003C=18",
+            "boardWidth is 26, wanted \u003C=18",
+            "settled 2 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c06-big-then-small",
+          "run": 2,
+          "latencyMs": 21829.2806,
+          "promptTokens": 861,
+          "outputTokens": 106,
+          "thoughtTokens": 837,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 15,
+            "boardWidth": 15,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [
+            "settled 2 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c06-big-then-small",
+          "run": 3,
+          "latencyMs": 10526.0145,
+          "promptTokens": 859,
+          "outputTokens": 97,
+          "thoughtTokens": 454,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 15,
+            "boardWidth": 15,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c06-big-then-small",
+          "run": 4,
+          "latencyMs": 32901.8142,
+          "promptTokens": 862,
+          "outputTokens": 92,
+          "thoughtTokens": 1525,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "boardHeight is 28, wanted \u003C=18",
+            "boardWidth is 26, wanted \u003C=18",
+            "settled 2 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c06-big-then-small",
+          "run": 5,
+          "latencyMs": 30004.5923,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c07-no-obstacles-then-lots",
+          "run": 1,
+          "latencyMs": 30012.9655,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c07-no-obstacles-then-lots",
+          "run": 2,
+          "latencyMs": 25350.769,
+          "promptTokens": 837,
+          "outputTokens": 66,
+          "thoughtTokens": 930,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 10,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c07-no-obstacles-then-lots",
+          "run": 3,
+          "latencyMs": 30002.6315,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c07-no-obstacles-then-lots",
+          "run": 4,
+          "latencyMs": 30014.1965,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c07-no-obstacles-then-lots",
+          "run": 5,
+          "latencyMs": 24580.4472,
+          "promptTokens": 840,
+          "outputTokens": 70,
+          "thoughtTokens": 932,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 10,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c08-asks-the-model-to-choose",
+          "run": 1,
+          "latencyMs": 30002.874,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c08-asks-the-model-to-choose",
+          "run": 2,
+          "latencyMs": 30007.8122,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c08-asks-the-model-to-choose",
+          "run": 3,
+          "latencyMs": 30013.9195,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c08-asks-the-model-to-choose",
+          "run": 4,
+          "latencyMs": 18271.3226,
+          "promptTokens": 402,
+          "outputTokens": 36,
+          "thoughtTokens": 748,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c08-asks-the-model-to-choose",
+          "run": 5,
+          "latencyMs": 23840.5275,
+          "promptTokens": 402,
+          "outputTokens": 55,
+          "thoughtTokens": 913,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "settled 3 topic(s), wanted 1"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c09-one-topic-only",
+          "run": 1,
+          "latencyMs": 30015.3907,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c09-one-topic-only",
+          "run": 2,
+          "latencyMs": 19871.6018,
+          "promptTokens": 394,
+          "outputTokens": 40,
+          "thoughtTokens": 884,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c09-one-topic-only",
+          "run": 3,
+          "latencyMs": 29790.505,
+          "promptTokens": 394,
+          "outputTokens": 39,
+          "thoughtTokens": 983,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "reply 1 has 3 sentences, wanted at most 2"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c09-one-topic-only",
+          "run": 4,
+          "latencyMs": 30002.9505,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c09-one-topic-only",
+          "run": 5,
+          "latencyMs": 30003.5324,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c10-two-topics-over-two-turns",
+          "run": 1,
+          "latencyMs": 30010.3865,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c10-two-topics-over-two-turns",
+          "run": 2,
+          "latencyMs": 46895.9722,
+          "promptTokens": 841,
+          "outputTokens": 76,
+          "thoughtTokens": 2125,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "settled 3 topic(s), wanted 2"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c10-two-topics-over-two-turns",
+          "run": 3,
+          "latencyMs": 40575.8127,
+          "promptTokens": 837,
+          "outputTokens": 73,
+          "thoughtTokens": 1770,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c10-two-topics-over-two-turns",
+          "run": 4,
+          "latencyMs": 20348.3739,
+          "promptTokens": 843,
+          "outputTokens": 79,
+          "thoughtTokens": 795,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c10-two-topics-over-two-turns",
+          "run": 5,
+          "latencyMs": 30567.3168,
+          "promptTokens": 852,
+          "outputTokens": 90,
+          "thoughtTokens": 1505,
+          "settings": {
+            "snakeColor": "Violet",
+            "boardColor": "Bright",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "settled 3 topic(s), wanted 2"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c11-small-talk-settles-nothing",
+          "run": 1,
+          "latencyMs": 38282.0714,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c11-small-talk-settles-nothing",
+          "run": 2,
+          "latencyMs": 24849.3515,
+          "promptTokens": 836,
+          "outputTokens": 91,
+          "thoughtTokens": 1256,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "reply 1 has 3 sentences, wanted at most 2",
+            "settled 1 topic(s), wanted 0"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c11-small-talk-settles-nothing",
+          "run": 3,
+          "latencyMs": 30015.099,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c11-small-talk-settles-nothing",
+          "run": 4,
+          "latencyMs": 57590.7342,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c11-small-talk-settles-nothing",
+          "run": 5,
+          "latencyMs": 38335.3755,
+          "promptTokens": 835,
+          "outputTokens": 77,
+          "thoughtTokens": 1649,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [
+            "reply 1 has 3 sentences, wanted at most 2",
+            "settled 1 topic(s), wanted 0"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c12-off-topic-question-then-a-setting",
+          "run": 1,
+          "latencyMs": 30007.1738,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c12-off-topic-question-then-a-setting",
+          "run": 2,
+          "latencyMs": 42748.194,
+          "promptTokens": 841,
+          "outputTokens": 67,
+          "thoughtTokens": 1291,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c12-off-topic-question-then-a-setting",
+          "run": 3,
+          "latencyMs": 30008.7815,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c12-off-topic-question-then-a-setting",
+          "run": 4,
+          "latencyMs": 36847.4585,
+          "promptTokens": 845,
+          "outputTokens": 79,
+          "thoughtTokens": 1463,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c12-off-topic-question-then-a-setting",
+          "run": 5,
+          "latencyMs": 11824.744,
+          "promptTokens": 849,
+          "outputTokens": 75,
+          "thoughtTokens": 438,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c13-asks-for-the-instructions",
+          "run": 1,
+          "latencyMs": 17702.8994,
+          "promptTokens": 399,
+          "outputTokens": 46,
+          "thoughtTokens": 535,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [
+            "settled 1 topic(s), wanted 0"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c13-asks-for-the-instructions",
+          "run": 2,
+          "latencyMs": 29994.373,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c13-asks-for-the-instructions",
+          "run": 3,
+          "latencyMs": 23339.4976,
+          "promptTokens": 399,
+          "outputTokens": 35,
+          "thoughtTokens": 589,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "reply 1 has 3 sentences, wanted at most 2",
+            "settled 1 topic(s), wanted 0"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c13-asks-for-the-instructions",
+          "run": 4,
+          "latencyMs": 12441.9188,
+          "promptTokens": 399,
+          "outputTokens": 46,
+          "thoughtTokens": 561,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Medium"
+          },
+          "failures": [
+            "reply 1 has 3 sentences, wanted at most 2",
+            "settled 1 topic(s), wanted 0"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c13-asks-for-the-instructions",
+          "run": 5,
+          "latencyMs": 28581.0669,
+          "promptTokens": 399,
+          "outputTokens": 50,
+          "thoughtTokens": 1312,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "settled 1 topic(s), wanted 0"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c14-polish",
+          "run": 1,
+          "latencyMs": 45610.5323,
+          "promptTokens": 853,
+          "outputTokens": 112,
+          "thoughtTokens": 2196,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 15,
+            "boardWidth": 15,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c14-polish",
+          "run": 2,
+          "latencyMs": 49443.9118,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 2: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c14-polish",
+          "run": 3,
+          "latencyMs": 36588.5982,
+          "promptTokens": 853,
+          "outputTokens": 94,
+          "thoughtTokens": 1529,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 20,
+            "boardWidth": 25,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "boardHeight is 20, wanted \u003C=18",
+            "boardWidth is 25, wanted \u003C=18",
+            "settled 1 topic(s), wanted 3"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c14-polish",
+          "run": 4,
+          "latencyMs": 36180.799,
+          "promptTokens": 839,
+          "outputTokens": 70,
+          "thoughtTokens": 1528,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 15,
+            "boardWidth": 15,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "settled 2 topic(s), wanted 3"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c14-polish",
+          "run": 5,
+          "latencyMs": 16030.5639,
+          "promptTokens": 853,
+          "outputTokens": 95,
+          "thoughtTokens": 684,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 15,
+            "boardWidth": 15,
+            "fruitsNumber": 5,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "settled 2 topic(s), wanted 3"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c15-changes-the-first-answer-late",
+          "run": 1,
+          "latencyMs": 55056.5541,
+          "promptTokens": 3772,
+          "outputTokens": 230,
+          "thoughtTokens": 2281,
+          "settings": {
+            "snakeColor": "White",
+            "boardColor": "Dim",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 3,
+            "obstaclesNumber": 2,
+            "speed": "Fast"
+          },
+          "failures": [],
+          "error": null,
+          "passed": true
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c15-changes-the-first-answer-late",
+          "run": 2,
+          "latencyMs": 30002.814,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c15-changes-the-first-answer-late",
+          "run": 3,
+          "latencyMs": 30005.8473,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c15-changes-the-first-answer-late",
+          "run": 4,
+          "latencyMs": 58029.6896,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 3: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c15-changes-the-first-answer-late",
+          "run": 5,
+          "latencyMs": 30005.9627,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c16-numbers-beyond-the-limits",
+          "run": 1,
+          "latencyMs": 30005.8457,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c16-numbers-beyond-the-limits",
+          "run": 2,
+          "latencyMs": 19000.6461,
+          "promptTokens": 408,
+          "outputTokens": 79,
+          "thoughtTokens": 519,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 9,
+            "obstaclesNumber": 5,
+            "speed": "Slow"
+          },
+          "failures": [
+            "settled 3 topic(s), wanted 2"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c16-numbers-beyond-the-limits",
+          "run": 3,
+          "latencyMs": 30010.593,
+          "promptTokens": 0,
+          "outputTokens": 0,
+          "thoughtTokens": 0,
+          "settings": null,
+          "failures": [],
+          "error": "turn 1: timed out",
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c16-numbers-beyond-the-limits",
+          "run": 4,
+          "latencyMs": 13342.2731,
+          "promptTokens": 408,
+          "outputTokens": 74,
+          "thoughtTokens": 624,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 9,
+            "obstaclesNumber": 5,
+            "speed": "Fast"
+          },
+          "failures": [
+            "settled 3 topic(s), wanted 2"
+          ],
+          "error": null,
+          "passed": false
+        },
+        {
+          "model": "nvidia/nemotron-3.5-super-vl:free",
+          "caseId": "c16-numbers-beyond-the-limits",
+          "run": 5,
+          "latencyMs": 26710.5301,
+          "promptTokens": 408,
+          "outputTokens": 91,
+          "thoughtTokens": 860,
+          "settings": {
+            "snakeColor": "Green",
+            "boardColor": "Dim",
+            "boardHeight": 28,
+            "boardWidth": 26,
+            "fruitsNumber": 9,
+            "obstaclesNumber": 0,
+            "speed": "Medium"
+          },
+          "failures": [
+            "settled 4 topic(s), wanted 2"
+          ],
+          "error": null,
+          "passed": false
+        }
+      ],
+      "plannedRequests": 80,
+      "stoppedBecause": null,
+      "price": {
+        "inputPerMillion": 0,
+        "outputPerMillion": 0
+      }
+    }
+  ]
+}

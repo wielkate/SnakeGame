@@ -1,0 +1,21 @@
+sequenceDiagram
+  participant P as Player
+  participant T as ChatbotTab or VoiceScreen
+  participant S as ChatSession
+  participant C as OpenRouterClient
+  participant M as Model on OpenRouter
+  P->>T: message (voice: transcribed first)
+  T->>S: AskAsync(message)
+  Note over S: cut to 300 characters, add to history
+  S->>C: history and SettingsDraft
+  Note over C: system prompt = rules + ranges + what is settled
+  C->>M: POST with JSON schema (reply + 7 setting fields = 6 topics, size is height and width)
+  M-->>C: JSON answer
+  Note over C,M: retried on timeout, 408, 429, 5xx
+  Note over C: ChatReply.Parse removes control characters and unwraps leaked settings
+  C-->>S: ChatReply (text, settings)
+  Note over S: Draft.Merge(settings)
+  Note over S: model says ready but topics are open: reply replaced by the open topics
+  S-->>T: Turn (reply or error)
+  T-->>P: show the reply (voice: read aloud)
+  Note over P,M: all six topics settled: the game starts by itself
