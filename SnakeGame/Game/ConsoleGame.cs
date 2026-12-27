@@ -6,8 +6,8 @@ using static SnakeGame.Sounds;
 namespace SnakeGame
 {
     /// <summary>
-    /// Draws a <see cref="Game"/> and feeds it the arrow keys. When the window is wide enough, the baseline plays
-    /// the same start on a second board, on the other side of the panel.
+    /// Draws a <see cref="Game"/> and feeds it the arrow keys. When the window has room for two boards, the baseline
+    /// plays the same start on the second one, on the <see cref="DuelScreen"/>.
     /// </summary>
     internal class ConsoleGame
     {
@@ -22,7 +22,8 @@ namespace SnakeGame
         private readonly Game game;
         private readonly TurnQueue turns;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
-        private readonly BaselineBoard? baseline;
+        private readonly Game? baseline;
+        private readonly DuelScreen? duel;
         private int scoreTop;
         private int keysRow;
 
@@ -35,7 +36,8 @@ namespace SnakeGame
             game = NewGame(settings, seed);
             if (withBaseline)
             {
-                baseline = new BaselineBoard(settings, NewGame(settings, seed), PanelLeft + PanelWidth + PanelGap);
+                baseline = NewGame(settings, seed);
+                duel = new DuelScreen(settings);
             }
             turns = new TurnQueue(game.Direction);
         }
@@ -50,10 +52,6 @@ namespace SnakeGame
         internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
             ((settings.BoardWidth * 2) + PanelGap + PanelWidth, Math.Max(settings.BoardHeight, 23)); // the panel with the big score is 23 rows tall
 
-        /// <summary>The columns the screen needs to show the baseline's board too.</summary>
-        internal static int ColumnsWithBaseline(GameSettings settings) =>
-            (settings.BoardWidth * 4) + (PanelGap * 2) + PanelWidth;
-
         // Light green at the top of the big score, darker towards the bottom
         private static readonly string[] ScoreGradient = { SHIMMER_BRIGHT, RAIN_HEAD, "9ddfaa", SHIMMER_SOFT, "7fbf8a", "6fae7c", GREEN };
 
@@ -64,9 +62,12 @@ namespace SnakeGame
         internal bool Play()
         {
             Console.CursorVisible = false;
+            if (duel != null)
+            {
+                return PlayDuel(duel, baseline!);
+            }
             DrawBoard();
             DrawPanel();
-            baseline?.Draw();
             var direction = game.Direction;
             var flash = 0;
             var sinceCrash = new Stopwatch(); // runs while the crash is shown, before GAME OVER covers it
@@ -141,7 +142,95 @@ namespace SnakeGame
                     }
                 }
 
-                baseline?.Tick();
+                Thread.Sleep(Theme.Delay(settings.Speed));
+            }
+        }
+
+        /// <summary>The round on two boards: the player's and the baseline's, one move each at a time.</summary>
+        private bool PlayDuel(DuelScreen screen, Game other)
+        {
+            var direction = game.Direction;
+            var flash = 0;
+            var time = Stopwatch.StartNew();
+            var sinceCrash = new Stopwatch();
+            string? crash = null;
+            var covered = false;
+            var settled = false; // the player's game is over and the keys for what next count
+
+            while (true)
+            {
+                if (!game.IsOver)
+                {
+                    ReadTurns();
+                    direction = turns.Next(direction);
+                    var result = game.Tick(direction);
+                    flash = Math.Max(0, flash - 1);
+                    crash = result switch
+                    {
+                        TickResult.HitWall => "✖ hit the wall",
+                        TickResult.HitSelf => "✖ ate yourself",
+                        TickResult.HitObstacle => "✖ hit an obstacle",
+                        _ => null,
+                    };
+                    if (crash != null)
+                    {
+                        gameOverSound.Play();
+                        sinceCrash.Start();
+                    }
+                    else if (result is TickResult.AteFruit or TickResult.Won)
+                    {
+                        pickSound.Play();
+                        flash = FlashTicks;
+                    }
+                    if (result == TickResult.Won)
+                    {
+                        pickSound.Stop();
+                        gameOverSound.Play();
+                        settled = true;
+                    }
+                }
+                else if (!settled && sinceCrash.ElapsedMilliseconds >= CrashMilliseconds)
+                {
+                    pickSound.Stop();
+                    covered = true;
+                    settled = true;
+                    while (Console.KeyAvailable)
+                    {
+                        Console.ReadKey(true); // Keys pressed while crashing must not start a new game
+                    }
+                }
+                else if (settled)
+                {
+                    while (Console.KeyAvailable)
+                    {
+                        var key = Console.ReadKey(true).Key;
+                        if (key is ConsoleKey.Enter or ConsoleKey.Q or ConsoleKey.Escape)
+                        {
+                            gameOverSound.Stop();
+                            return key == ConsoleKey.Enter;
+                        }
+                    }
+                }
+
+                if (!other.IsOver)
+                {
+                    other.Tick(BaselinePlayer.Choose(other));
+                }
+                if (game.IsOver && other.IsOver)
+                {
+                    time.Stop();
+                }
+
+                var mine = new DuelSide("You", game, crash ?? (game.IsOver ? "★ you win" : "● playing"),
+                    Alive: crash == null, covered, flash);
+                var theirs = new DuelSide("Baseline", other, other.IsOver ? "■ done" : "● slithering",
+                    Alive: true, Covered: false);
+                var info = new DuelInfo(
+                    new[] { ("SNAKE DUEL", RAIN_HEAD), (BenchScreen.Clock(time.Elapsed), WHITE), ("vs", MUTED) },
+                    SettingRows().Select(row => $"{row.Label} {row.Value}").ToArray(),
+                    settled ? "Enter again    Q quits" : "Arrows steer");
+                screen.Draw(mine, theirs, info);
+
                 Thread.Sleep(Theme.Delay(settings.Speed));
             }
         }

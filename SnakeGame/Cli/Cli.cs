@@ -367,7 +367,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             do
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                again = new ConsoleGame(settings, Console.WindowWidth >= ConsoleGame.ColumnsWithBaseline(settings)).Play();
+                var (duelColumns, duelRows) = DuelScreen.RequiredSize(settings);
+                again = new ConsoleGame(settings, Console.WindowWidth >= duelColumns && Console.WindowHeight >= duelRows).Play();
             }
             while (again);
         }

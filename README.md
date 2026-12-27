@@ -42,7 +42,7 @@ snake-game play --ai-typing         # describe the game you want
 
 ## You against the baseline
 
-In a normal game a second board shows the baseline, a path-finding player with no model. It starts with the same obstacles and first fruits and moves at your speed, and its score is in its top wall. When you crash, GAME OVER covers your board and the baseline plays on: Enter starts a new game, Q or Esc quits. It needs a terminal at least 132 columns wide at the default size (`--width 15 --height 15` needs 92); in a narrower one you play without it.
+In a normal game a second board shows the baseline, a path-finding player with no model. It starts with the same obstacles and first fruits and moves at your speed, with its score over its board. When you crash, GAME OVER covers your board and the baseline plays on: Enter starts a new game, Q or Esc quits. The two boards need a terminal of 114 x 26 at the default size, and from 35 rows the scores are drawn big; in a smaller one you play without the baseline.
 
 ## Benchmark: two local models
 
@@ -64,7 +64,7 @@ snake-game play --bench --headless   # no boards, one line per finished game
 
 30 games are played unless `--games` says otherwise. Each model's fruits, moves, time, p95 latency, invalid answers and end reason go to `benchmark/<model>/` under the folder you run it from, as a CSV with one row per game and a Markdown summary. Both models must fit in memory together. They share the machine, so compare times only between runs on the same one.
 
-The boards need a terminal at least 128 columns wide at the default size (`--width 15 --height 15` needs 88).
+The boards need a terminal of at least 114 x 26 at the default size (`--width 15 --height 15` needs 74 x 21); from 35 rows the scores are drawn big.
 
 LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` and `local-ai-model-2` to the models you loaded.
 
