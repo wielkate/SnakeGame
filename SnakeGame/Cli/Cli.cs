@@ -91,7 +91,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           snake-game play --ai-typing         Describe the game you want in a chat
           snake-game play --ai-voice          The same by talking (ffmpeg too, on macOS and Linux)
           snake-game play --manual            Set it up by hand
-          snake-game play --bench             Models on your computer, you or a baseline, side by side
+          snake-game play --bench             Two models on your computer play against each other
 
         Your defaults (snake color, board, fruits, obstacles ...), keys and models are in the config file.
         Edit it, or use 'snake-game set'. 'snake-game config path' says where it is.
@@ -99,7 +99,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
     private static string PlayHelp => $"""
         Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
-               snake-game play --bench [--manual] [--player1 <who>] [--player2 <who>] [--games <n>] [--headless] [options]
+               snake-game play --bench [--manual] [--models <left>,<right>] [--games <n>] [--headless] [options]
 
         Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
         With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
@@ -110,11 +110,11 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           --ai-voice     Set it up by talking (needs an OpenRouter key, and ffmpeg on macOS and Linux; ElevenLabs is used for the voice when its key is set)
 
         Benchmark:
-          --bench        Two players side by side on the same boards. Results go to benchmark/<player>/.
-          --player1 who  me (arrow keys), baseline (path finding, no model) or a model of Ollama
-          --player2 who  or LM Studio. Defaults: local-ai-model and local-ai-model-2.
-                         When neither is baseline, it still plays each board unseen.
-          --manual       Set the board up by hand first. Speed is for me and baseline only.
+          --bench        Two local models play side by side (Ollama or LM Studio; see local-ai-url,
+                         local-ai-model and local-ai-model-2). Results go to benchmark/<model>/.
+                         A path-finding baseline plays the same boards, into benchmark/baseline/.
+          --models a,b   The two models, for this run only
+          --manual       Set the board up by hand first (speed and snake color do not change how fast models play)
           --games n      How many games (default {BenchRunner.DefaultGames})
           --headless     Do not draw the boards: one line per finished game
 
@@ -298,7 +298,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
 
         var bench = args.Flags.Contains("bench");
-        var benchOnly = args.Options.Keys.Where(k => k is "player1" or "player2" or "games").Concat(args.Flags.Where(f => f == "headless")).FirstOrDefault();
+        var benchOnly = args.Options.Keys.Where(k => k is "models" or "games").Concat(args.Flags.Where(f => f == "headless")).FirstOrDefault();
         if (!bench && benchOnly != null)
         {
             throw new UsageException($"--{benchOnly} goes with --bench.");
@@ -309,7 +309,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
 
         var config = store.LoadOrCreate();
-        foreach (var (name, value) in args.Options.Where(o => o.Key is not ("player1" or "player2" or "games")))
+        foreach (var (name, value) in args.Options.Where(o => o.Key is not ("models" or "games")))
         {
             var setting = Setting.Find(name) is { IsGame: true } found
                 ? found
@@ -367,7 +367,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             do
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                again = new ConsoleGame(settings).Play();
+                again = new ConsoleGame(settings, Console.WindowWidth >= ConsoleGame.ColumnsWithBaseline(settings)).Play();
             }
             while (again);
         }
@@ -380,26 +380,16 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
     private async Task<int> BenchAsync(Args args, GameSettings settings, Services services, bool manual)
     {
-        string Player(string option, string setting, string model)
+        var models = args.Options.TryGetValue("models", out var list)
+            ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            : new[]
+            {
+                services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel,
+                services.Lookup("local-ai-model-2")?.Value ?? LocalModelClient.DefaultSecondModel,
+            };
+        if (models.Length != 2 || BenchReport.Folder(models[0]).Equals(BenchReport.Folder(models[1]), StringComparison.OrdinalIgnoreCase))
         {
-            var player = args.Options.GetValueOrDefault(option) ?? services.Lookup(setting)?.Value ?? model;
-            // The two built-in players in any case; a model's name as it is written
-            var lower = player.Trim().ToLowerInvariant();
-            return lower is BenchRunner.Me or BenchRunner.Baseline ? lower : player.Trim();
-        }
-
-        var players = new[]
-        {
-            Player("player1", "local-ai-model", LocalModelClient.DefaultModel),
-            Player("player2", "local-ai-model-2", LocalModelClient.DefaultSecondModel),
-        };
-        if (players.Any(p => p.Length == 0) || BenchReport.Folder(players[0]).Equals(BenchReport.Folder(players[1]), StringComparison.OrdinalIgnoreCase))
-        {
-            throw new UsageException("The benchmark needs two different players: --player1 <who> --player2 <who>");
-        }
-        if (players.Contains(BenchRunner.Me) && args.Flags.Contains("headless"))
-        {
-            throw new UsageException("To play as me you need the boards: leave out --headless.");
+            throw new UsageException("The benchmark needs two different models: --models <left>,<right>");
         }
         var games = BenchRunner.DefaultGames;
         if (args.Options.TryGetValue("games", out var count) && (!int.TryParse(count, out games) || games < 1))
@@ -452,13 +442,9 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) }; // the first answer waits for the model to load
         using var quit = new CancellationTokenSource();
         var messages = new StringWriter(); // written after the game screen is gone
-        var runner = new BenchRunner(http, url, players, settings, games, headless ? output : messages);
+        var runner = new BenchRunner(http, url, models, settings, games, headless ? output : messages);
 
-        var models = players.Where(BenchRunner.IsModel).ToList();
-        if (models.Count > 0)
-        {
-            output.WriteLine($"Loading {string.Join(" and ", models)} from {url} ...");
-        }
+        output.WriteLine($"Loading {models[0]} and {models[1]} from {url} ...");
         if (await runner.LoadAsync() is { } problem)
         {
             error.WriteLine($"snake-game: {problem}");
@@ -473,11 +459,11 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         else
         {
             Terminal.Enter();
-            var keys = runner.Keyboard.WatchAsync(quit);
+            var keys = WatchQuitKeysAsync(quit);
             try
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                done = await runner.RunAsync(new BenchScreen(settings, players), quit.Token);
+                done = await runner.RunAsync(new BenchScreen(settings, models), quit.Token);
                 if (done)
                 {
                     // The last boards stay until the player has seen them
@@ -498,6 +484,22 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         output.Write(messages.ToString());
         runner.WriteSaved();
         return done || quit.IsCancellationRequested ? 0 : 1;
+    }
+
+    /// <summary>Cancels on Q or Esc.</summary>
+    private static async Task WatchQuitKeysAsync(CancellationTokenSource quit)
+    {
+        while (!quit.IsCancellationRequested)
+        {
+            while (Console.KeyAvailable)
+            {
+                if (Console.ReadKey(true).Key is ConsoleKey.Q or ConsoleKey.Escape)
+                {
+                    quit.Cancel();
+                }
+            }
+            await Task.Delay(50);
+        }
     }
 
     private static readonly (string Name, SetupMode Mode)[] ModeFlags =
