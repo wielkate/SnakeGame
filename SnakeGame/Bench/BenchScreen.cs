@@ -5,7 +5,7 @@ using static SnakeGame.Colors;
 namespace SnakeGame;
 
 /// <summary>Two boards with a scoreboard between them. A snake that failed gets red walls and GAME OVER over its board.</summary>
-internal sealed class BenchScreen(GameSettings settings, string[] models)
+internal sealed class BenchScreen(GameSettings settings, string[] players)
 {
     private const int CenterWidth = 24;
     private const int Gap = 2;
@@ -13,6 +13,9 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
 
     private string[] drawn = Array.Empty<string>();
     private int? baseline;
+
+    /// <summary>What to press to go on, shown above how to quit.</summary>
+    internal string? Hint { get; set; }
 
     /// <summary>What the baseline scored on the board of the game now shown.</summary>
     internal void ShowBaseline(int fruits) => baseline = fruits;
@@ -39,8 +42,8 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
 
     internal string[] Frame(int game, int games, TimeSpan time, BenchSnake[] snakes, (int Left, int Right) wins)
     {
-        var left = Board(models[0], snakes[0]);
-        var right = Board(models[1], snakes[1]);
+        var left = Board(players[0], snakes[0]);
+        var right = Board(players[1], snakes[1]);
         var center = Scoreboard(game, games, time, snakes, wins);
         var gap = Paint(new string(' ', Gap), WHITE);
 
@@ -56,13 +59,13 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
             Paint(Center($"Game {game} / {games}", CenterWidth), BROWN),
             Paint(Center(Clock(time), CenterWidth), WHITE),
             Paint(new string('─', CenterWidth), PLATE_BORDER),
-            Metric(Short(models[0]), "", Short(models[1]), BROWN),
+            Metric(Short(players[0]), "", Short(players[1]), BROWN),
         };
         void Add(string label, Func<BenchSnake, string> value) => rows.Add(Metric(value(snakes[0]), label, value(snakes[1]), WHITE));
 
         Add("fruits", s => s.Game.Score.ToString());
         Add("time", s => Clock(s.End == null ? time : s.Time));
-        Add("p95 ms", s => s.P95Latency.TotalMilliseconds.ToString("0"));
+        rows.Add(Metric(P95(0), "p95 ms", P95(1), WHITE));
         Add("invalid", s => s.Invalid.ToString());
         rows.Add(Metric(wins.Left.ToString(), "wins", wins.Right.ToString(), WHITE));
         rows.Add(Paint(new string('─', CenterWidth), PLATE_BORDER));
@@ -70,8 +73,16 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
         {
             rows.Add(Paint(Center($"baseline: {target} fruits", CenterWidth), WHITE));
         }
+        if (Hint != null)
+        {
+            rows.Add(Paint(Center(Hint, CenterWidth), LIVE_GREEN));
+        }
         rows.Add(Paint(Center("Q quits", CenterWidth), MUTED));
         return rows;
+
+        string P95(int side) => BenchRunner.IsModel(players[side])
+            ? snakes[side].P95Latency.TotalMilliseconds.ToString("0")
+            : "-";
     }
 
     /// <summary>The model's name without its tag, short enough for a column of the scoreboard.</summary>

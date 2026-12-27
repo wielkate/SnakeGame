@@ -40,7 +40,7 @@ snake-game play --ai-typing         # describe the game you want
 - Keys, models and your favorite game settings are saved once in a config file
 - Sound effects, random food and obstacles spawning, and score tracking
 
-## Benchmark: two local models
+## Benchmark: two players side by side
 
 ```bash
 ollama pull qwen3.5:4b
@@ -48,12 +48,16 @@ ollama pull gemma4:e4b
 snake-game play --bench
 ```
 
-Two models play side by side, with a scoreboard between the boards. On macOS `./scripts/setup-mac.sh` installs Ollama and pulls both.
+By default two local models play side by side, with a scoreboard between the boards. On macOS `./scripts/setup-mac.sh` installs Ollama and pulls both.
 
-A baseline with no model, `BaselinePlayer`, plays every board too: the shortest safe way to a fruit, otherwise following its own tail. It nearly fills the board, so read it as a ceiling. Its fruits are on the scoreboard and in each summary, and its games in `benchmark/baseline/`. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails gets red walls and GAME OVER over its board, and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
+`--player1` and `--player2` choose who plays: a model, `baseline` or `me`. `me` steers with the arrow keys, and each game waits for your first arrow. You and a watched baseline move at `--speed`; once the other snake is out, the baseline finishes at full speed, so compare its fruits, not its time.
+
+The baseline has no model, `BaselinePlayer`: the shortest safe way to a fruit, otherwise following its own tail. It nearly fills the board, so read it as a ceiling. When it is not one of the two players, it still plays every board unseen: its fruits are on the scoreboard and in each summary. Its games go to `benchmark/baseline/`. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails gets red walls and GAME OVER over its board, and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
 
 ```bash
-snake-game play --bench --games 5 --models qwen3.5:4b,granite4.1:3b
+snake-game play --bench --games 5 --player1 qwen3.5:4b --player2 granite4.1:3b
+snake-game play --bench --player1 baseline --player2 qwen3.5:4b
+snake-game play --bench --player1 me --player2 baseline
 snake-game play --bench --manual     # set the board up by hand first
 snake-game play --bench --headless   # no boards, one line per finished game
 ```

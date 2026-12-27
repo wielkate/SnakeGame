@@ -3,7 +3,7 @@ using System.Text;
 
 namespace SnakeGame.Core;
 
-/// <summary>One model's numbers for one game.</summary>
+/// <summary>One player's numbers for one game.</summary>
 public sealed record BenchResult(int Game, int Seed, int Fruits, int Moves, TimeSpan Time, TimeSpan P95Latency, int Invalid, EndReason End)
 {
     public static BenchResult Of(int game, int seed, BenchSnake snake) =>
@@ -34,7 +34,7 @@ public static class BenchReport
         return text.ToString();
     }
 
-    /// <summary>The averages of one model, and how it did against the other: more fruits wins a game.</summary>
+    /// <summary>The averages of one player, and how it did against the other: more fruits wins a game.</summary>
     public static string Summary(string model, string opponent, IReadOnlyList<BenchResult> own, IReadOnlyList<BenchResult> other, string setup,
         IReadOnlyList<BenchResult> baseline)
     {
@@ -47,11 +47,17 @@ public static class BenchReport
         if (own.Count > 0)
         {
             text.Append(CultureInfo.InvariantCulture, $"- Fruits per game: {own.Average(r => r.Fruits):0.0}\n");
-            text.Append(CultureInfo.InvariantCulture, $"- Baseline fruits per game, same boards: {baseline.Average(r => r.Fruits):0.0}\n");
+            if (baseline.Count > 0)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"- Baseline fruits per game, same boards: {baseline.Average(r => r.Fruits):0.0}\n");
+            }
             text.Append(CultureInfo.InvariantCulture, $"- Moves per game: {own.Average(r => r.Moves):0.0}\n");
             text.Append(CultureInfo.InvariantCulture, $"- Time per game: {own.Average(r => r.Time.TotalSeconds):0.0} s\n");
-            text.Append(CultureInfo.InvariantCulture, $"- p95 latency, average of the games: {own.Average(r => r.P95Latency.TotalMilliseconds):0} ms\n");
-            text.Append(CultureInfo.InvariantCulture, $"- Invalid answers: {own.Sum(r => r.Invalid)} of {own.Sum(r => r.Moves)}\n");
+            if (own.Any(r => r.P95Latency > TimeSpan.Zero)) // a model was asked
+            {
+                text.Append(CultureInfo.InvariantCulture, $"- p95 latency, average of the games: {own.Average(r => r.P95Latency.TotalMilliseconds):0} ms\n");
+                text.Append(CultureInfo.InvariantCulture, $"- Invalid answers: {own.Sum(r => r.Invalid)} of {own.Sum(r => r.Moves)}\n");
+            }
             text.Append("\n| End reason | Games |\n|---|---|\n");
             foreach (var group in own.GroupBy(r => r.End).OrderByDescending(g => g.Count()))
             {
