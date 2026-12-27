@@ -2,10 +2,18 @@
 # Installs what SnakeGame needs on macOS, only what is missing. Safe to run again.
 #   .NET 10 SDK  to build and run the game
 #   ffmpeg       for the microphone in voice mode
+#   Ollama       and the two local models of "play --bench", several GB of downloads
+# Other models: ./scripts/setup-mac.sh <left> <right>
 # Sound effects use afplay, which macOS already has.
 set -euo pipefail
 
 original_path="$PATH"
+# The defaults are the same as in SnakeGame.Core/LocalModelClient.cs
+if [ "$#" -gt 0 ]; then
+    models=("$@")
+else
+    models=(qwen3.5:4b gemma4:e4b)
+fi
 
 if [ "$(uname -s)" != "Darwin" ]; then
     echo "This script is for macOS only." >&2
@@ -60,6 +68,37 @@ else
     echo "Installing ffmpeg..."
     brew install ffmpeg
 fi
+
+if command -v ollama >/dev/null 2>&1; then
+    echo "OK: Ollama"
+else
+    need_brew
+    echo "Installing Ollama..."
+    brew install ollama
+fi
+
+# Pulling needs the server. It is started only when none answers.
+if ! ollama list >/dev/null 2>&1; then
+    echo "Starting Ollama..."
+    if load_brew && brew list --formula ollama >/dev/null 2>&1; then
+        brew services start ollama
+    else
+        open -a Ollama
+    fi
+    for _ in $(seq 30); do
+        ollama list >/dev/null 2>&1 && break
+        sleep 1
+    done
+    if ! ollama list >/dev/null 2>&1; then
+        echo "Ollama did not start. Start it, then run this script again." >&2
+        exit 1
+    fi
+fi
+
+for model in "${models[@]}"; do
+    echo "Pulling $model..."
+    ollama pull "$model"
+done
 
 echo
 # A new Homebrew is not on the PATH of your terminal, and the game would not find ffmpeg

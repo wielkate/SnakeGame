@@ -124,6 +124,9 @@ public class Game
         cells[position.X, position.Y] = CellType.Fruit;
     }
 
+    /// <summary>Where a move in this direction would take the head.</summary>
+    internal Position Ahead(Position from, Direction direction) => Next(from, direction);
+
     // Obstacles never touch each other or the walls, so every free cell stays reachable
     private void PlaceObstacles(int count)
     {

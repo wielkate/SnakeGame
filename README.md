@@ -40,6 +40,34 @@ snake-game play --ai-typing         # describe the game you want
 - Keys, models and your favorite game settings are saved once in a config file
 - Sound effects, random food and obstacles spawning, and score tracking
 
+## You against the baseline
+
+In a normal game a second board shows the baseline, a path-finding player with no model. It starts with the same obstacles and first fruits and moves at your speed, with its score over its board. When you crash, GAME OVER covers your board and the baseline plays on: Enter starts a new game, Q or Esc quits. The two boards need a terminal of 114 x 26 at the default size, and from 35 rows the scores are drawn big; in a smaller one you play without the baseline.
+
+## Benchmark: two local models
+
+```bash
+ollama pull qwen3.5:4b
+ollama pull gemma4:e4b
+snake-game play --bench
+```
+
+Two models play side by side, with a scoreboard between the boards. On macOS `./scripts/setup-mac.sh` installs Ollama and pulls both.
+
+A baseline with no model, `BaselinePlayer`, plays every board too: the shortest safe way to a fruit, otherwise following its own tail. It nearly fills the board, so read it as a ceiling. Its fruits are on the scoreboard and in each summary, and its games in `benchmark/baseline/`. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails gets red walls and GAME OVER over its board, and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
+
+```bash
+snake-game play --bench --games 5 --models qwen3.5:4b,granite4.1:3b
+snake-game play --bench --manual     # set the board up by hand first
+snake-game play --bench --headless   # no boards, one line per finished game
+```
+
+30 games are played unless `--games` says otherwise. Each model's fruits, moves, time, p95 latency, invalid answers and end reason go to `benchmark/<model>/` under the folder you run it from, as a CSV with one row per game and a Markdown summary. Both models must fit in memory together. They share the machine, so compare times only between runs on the same one.
+
+The boards need a terminal of at least 114 x 26 at the default size (`--width 15 --height 15` needs 74 x 21); from 35 rows the scores are drawn big.
+
+LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` and `local-ai-model-2` to the models you loaded.
+
 ## Tech stack
 
 - **Language:** C# (.NET 10); Figgle (the big title and score) and NAudio (voice on Windows only) are the packages in the game itself
@@ -58,7 +86,7 @@ snake-game play --ai-typing         # describe the game you want
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
-On macOS, `./scripts/setup-mac.sh` (run after cloning) installs the SDK and ffmpeg if they are missing, with [Homebrew](https://brew.sh), which it also installs if needed.
+On macOS, `./scripts/setup-mac.sh` (run after cloning) installs the SDK, ffmpeg and Ollama if they are missing, and pulls the two benchmark models (several GB), with [Homebrew](https://brew.sh), which it also installs if needed.
 
 ```bash
 git clone https://github.com/wielkate/SnakeGame.git

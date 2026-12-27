@@ -1,19 +1,19 @@
+using System.Diagnostics;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
 using static SnakeGame.Sounds;
 
 namespace SnakeGame
 {
-    /// <summary>Draws a <see cref="Game"/> and feeds it the arrow keys.</summary>
+    /// <summary>
+    /// Draws a <see cref="Game"/> and feeds it the arrow keys. When the window has room for two boards, the baseline
+    /// plays the same start on the second one, on the <see cref="DuelScreen"/>.
+    /// </summary>
     internal class ConsoleGame
     {
         private const int PanelWidth = 26;
         private const int PanelGap = 3;
         private const int FlashTicks = 6; // the score blinks this many moves after a fruit
-        private const int OverWidth = 30; // as wide as the smallest board
-        private const int OverHeight = 11;
-        private const int CursorFrameMilliseconds = 50;
-        private const int CursorBlinkFrames = 10;
         private const int CrashMilliseconds = 1500;
         private const string CrashHead = "🔴";
 
@@ -22,16 +22,29 @@ namespace SnakeGame
         private readonly Game game;
         private readonly TurnQueue turns;
         private readonly HashSet<Position> drawnFruits = new HashSet<Position>();
+        private readonly Game? baseline;
+        private readonly DuelScreen? duel;
         private int scoreTop;
+        private int keysRow;
 
-        internal ConsoleGame(GameSettings settings)
+        internal ConsoleGame(GameSettings settings, bool withBaseline)
         {
             this.settings = settings;
             // The walls take two rows, and one column of the double-width grid
-            game = new Game(settings.BoardWidth - 1, settings.BoardHeight - 2,
-                settings.FruitsNumber, settings.ObstaclesNumber, random);
+            // The same seed gives both snakes the same obstacles and first fruits
+            var seed = random.Next();
+            game = NewGame(settings, seed);
+            if (withBaseline)
+            {
+                baseline = NewGame(settings, seed);
+                duel = new DuelScreen(settings);
+            }
             turns = new TurnQueue(game.Direction);
         }
+
+        private static Game NewGame(GameSettings settings, int seed) =>
+            new Game(settings.BoardWidth - 1, settings.BoardHeight - 2,
+                settings.FruitsNumber, settings.ObstaclesNumber, new Random(seed));
 
         private int PanelLeft => (settings.BoardWidth * 2) + PanelGap;
 
@@ -42,57 +55,184 @@ namespace SnakeGame
         // Light green at the top of the big score, darker towards the bottom
         private static readonly string[] ScoreGradient = { SHIMMER_BRIGHT, RAIN_HEAD, "9ddfaa", SHIMMER_SOFT, "7fbf8a", "6fae7c", GREEN };
 
-        /// <summary>Plays one round and returns true when the player wants another one.</summary>
+        /// <summary>
+        /// Plays one round and returns true when the player wants another one. It does not end with the player's
+        /// snake: the baseline plays on until Enter or Q.
+        /// </summary>
         internal bool Play()
         {
             Console.CursorVisible = false;
+            if (duel != null)
+            {
+                return PlayDuel(duel, baseline!);
+            }
             DrawBoard();
             DrawPanel();
             var direction = game.Direction;
             var flash = 0;
+            var sinceCrash = new Stopwatch(); // runs while the crash is shown, before GAME OVER covers it
+            var over = false;
 
-            while (!game.IsOver)
+            while (true)
             {
-                ReadTurns();
-                direction = turns.Next(direction);
-                var tail = game.Snake.Last();
-                var oldHead = game.Head;
-                var result = game.Tick(direction);
+                if (!game.IsOver)
+                {
+                    ReadTurns();
+                    direction = turns.Next(direction);
+                    var tail = game.Snake.Last();
+                    var oldHead = game.Head;
+                    var result = game.Tick(direction);
 
-                if (result is TickResult.HitWall or TickResult.HitSelf or TickResult.HitObstacle)
-                {
-                    DrawCrash();
-                    return ShowGameOver(result);
-                }
+                    if (result is TickResult.HitWall or TickResult.HitSelf or TickResult.HitObstacle)
+                    {
+                        DrawCrash();
+                        sinceCrash.Start();
+                    }
+                    else
+                    {
+                        if (game[tail] == CellType.Free)
+                        {
+                            DrawFree(tail);
+                        }
+                        Draw(oldHead, Theme.Body(settings.SnakeColor));
+                        Draw(game.Head, Theme.Head(settings.SnakeColor));
 
-                if (game[tail] == CellType.Free)
-                {
-                    DrawFree(tail);
-                }
-                Draw(oldHead, Theme.Body(settings.SnakeColor));
-                Draw(game.Head, Theme.Head(settings.SnakeColor));
+                        if (result is TickResult.AteFruit or TickResult.Won)
+                        {
+                            pickSound.Play();
+                            DrawNewFruit();
+                            flash = FlashTicks;
+                            DrawScore(flash);
+                        }
+                        else if (flash > 0)
+                        {
+                            DrawScore(--flash);
+                        }
 
-                if (result is TickResult.AteFruit or TickResult.Won)
-                {
-                    pickSound.Play();
-                    DrawNewFruit();
-                    flash = FlashTicks;
-                    DrawScore(flash);
+                        if (result == TickResult.Won)
+                        {
+                            pickSound.Stop();
+                            gameOverSound.Play();
+                            DrawKeysAfterTheGame("You win!");
+                            over = true;
+                        }
+                    }
                 }
-                else if (flash > 0)
+                else if (!over && sinceCrash.ElapsedMilliseconds >= CrashMilliseconds)
                 {
-                    DrawScore(--flash);
+                    DrawGameOver();
+                    DrawScore(0);
+                    DrawKeysAfterTheGame("Game over");
+                    while (Console.KeyAvailable)
+                    {
+                        Console.ReadKey(true); // Keys pressed while crashing must not start a new game
+                    }
+                    over = true;
                 }
-
-                if (result == TickResult.Won)
+                else if (over)
                 {
-                    return ShowGameOver(result);
+                    while (Console.KeyAvailable)
+                    {
+                        var key = Console.ReadKey(true).Key;
+                        if (key is ConsoleKey.Enter or ConsoleKey.Q or ConsoleKey.Escape)
+                        {
+                            gameOverSound.Stop();
+                            return key == ConsoleKey.Enter;
+                        }
+                    }
                 }
 
                 Thread.Sleep(Theme.Delay(settings.Speed));
             }
+        }
 
-            return false;
+        /// <summary>The round on two boards: the player's and the baseline's, one move each at a time.</summary>
+        private bool PlayDuel(DuelScreen screen, Game other)
+        {
+            var direction = game.Direction;
+            var flash = 0;
+            var time = Stopwatch.StartNew();
+            var sinceCrash = new Stopwatch();
+            string? crash = null;
+            var covered = false;
+            var settled = false; // the player's game is over and the keys for what next count
+
+            while (true)
+            {
+                if (!game.IsOver)
+                {
+                    ReadTurns();
+                    direction = turns.Next(direction);
+                    var result = game.Tick(direction);
+                    flash = Math.Max(0, flash - 1);
+                    crash = result switch
+                    {
+                        TickResult.HitWall => "✖ hit the wall",
+                        TickResult.HitSelf => "✖ ate yourself",
+                        TickResult.HitObstacle => "✖ hit an obstacle",
+                        _ => null,
+                    };
+                    if (crash != null)
+                    {
+                        gameOverSound.Play();
+                        sinceCrash.Start();
+                    }
+                    else if (result is TickResult.AteFruit or TickResult.Won)
+                    {
+                        pickSound.Play();
+                        flash = FlashTicks;
+                    }
+                    if (result == TickResult.Won)
+                    {
+                        pickSound.Stop();
+                        gameOverSound.Play();
+                        settled = true;
+                    }
+                }
+                else if (!settled && sinceCrash.ElapsedMilliseconds >= CrashMilliseconds)
+                {
+                    pickSound.Stop();
+                    covered = true;
+                    settled = true;
+                    while (Console.KeyAvailable)
+                    {
+                        Console.ReadKey(true); // Keys pressed while crashing must not start a new game
+                    }
+                }
+                else if (settled)
+                {
+                    while (Console.KeyAvailable)
+                    {
+                        var key = Console.ReadKey(true).Key;
+                        if (key is ConsoleKey.Enter or ConsoleKey.Q or ConsoleKey.Escape)
+                        {
+                            gameOverSound.Stop();
+                            return key == ConsoleKey.Enter;
+                        }
+                    }
+                }
+
+                if (!other.IsOver)
+                {
+                    other.Tick(BaselinePlayer.Choose(other));
+                }
+                if (game.IsOver && other.IsOver)
+                {
+                    time.Stop();
+                }
+
+                var mine = new DuelSide("You", game, crash ?? (game.IsOver ? "★ you win" : "● playing"),
+                    Alive: crash == null, covered, flash);
+                var theirs = new DuelSide("Baseline", other, other.IsOver ? "■ done" : "● slithering",
+                    Alive: true, Covered: false);
+                var info = new DuelInfo(
+                    new[] { ("SNAKE DUEL", RAIN_HEAD), (BenchScreen.Clock(time.Elapsed), WHITE), ("vs", MUTED) },
+                    SettingRows().Select(row => $"{row.Label} {row.Value}").ToArray(),
+                    settled ? "Enter again    Q quits" : "Arrows steer");
+                screen.Draw(mine, theirs, info);
+
+                Thread.Sleep(Theme.Delay(settings.Speed));
+            }
         }
 
         /// <summary>Queues the arrows that wait. The snake makes one turn per move, so quick presses are not lost.</summary>
@@ -151,6 +291,10 @@ namespace SnakeGame
 
         private void DrawPanel()
         {
+            if (baseline == null)
+            {
+                WritePanelLine(0, "Widen for baseline", MUTED);
+            }
             var row = 1;
             WritePanelLine(row++, "Snake Score", MUTED);
             scoreTop = row;
@@ -165,7 +309,8 @@ namespace SnakeGame
             }
 
             row++;
-            WritePanelLine(row, "Arrows Steer", MUTED);
+            keysRow = row;
+            WritePanelLine(keysRow, "Arrows Steer", MUTED);
         }
 
         private (string Label, string Value)[] SettingRows() => new[]
@@ -239,7 +384,7 @@ namespace SnakeGame
             Console.Write(FreeDot.Pastel(BOARD_DOT).PastelBg(BOARD_BG) + " ".PastelBg(BOARD_BG));
         }
 
-        /// <summary>Turns the head and what it ran into red, and holds it before the plate covers the board.</summary>
+        /// <summary>Turns the head and what it ran into red, before GAME OVER covers the board.</summary>
         private void DrawCrash()
         {
             gameOverSound.Play();
@@ -273,107 +418,24 @@ namespace SnakeGame
                 Console.Write(symbol.PastelBg(RED));
             }
 
-            Thread.Sleep(CrashMilliseconds);
         }
 
-        private bool ShowGameOver(TickResult result)
+        /// <summary>The same cover as a failed board of the benchmark, inside the walls.</summary>
+        private void DrawGameOver()
         {
-            var won = result == TickResult.Won;
-            var message = result switch
-            {
-                TickResult.HitWall => "You just hit the wall",
-                TickResult.HitSelf => "Don't eat yourself!",
-                TickResult.HitObstacle => "You just hit an obstacle",
-                _ => "Board full. You win!",
-            };
-
             pickSound.Stop();
-            if (won)
+            var rows = GameOverArt.Cover(game.Width * 2, game.Height);
+            for (var row = 0; row < rows.Length; row++)
             {
-                gameOverSound.Play(); // a crash has started it already
-            }
-            var left = Math.Max(0, ((settings.BoardWidth * 2) - OverWidth) / 2);
-            var top = Math.Max(0, (settings.BoardHeight - OverHeight) / 2);
-            DrawGameOverPlate(left, top, won ? "YOU WIN" : "GAME OVER", message, won ? GREEN : RED);
-            while (Console.KeyAvailable)
-            {
-                Console.ReadKey(true); // Keys pressed while crashing must not pick an option
-            }
-
-            string[] options = { "Play again ", "Quit " };
-            var selected = 0;
-            var cursorOn = true;
-            var frame = 0;
-            ConsoleKey key;
-            do
-            {
-                DrawGameOverMenu(left, top + 7, options, selected, cursorOn);
-                while (!Console.KeyAvailable)
-                {
-                    Thread.Sleep(CursorFrameMilliseconds);
-                    if (++frame % CursorBlinkFrames == 0)
-                    {
-                        cursorOn = !cursorOn;
-                        DrawGameOverMenu(left, top + 7, options, selected, cursorOn);
-                    }
-                }
-                cursorOn = true;
-                key = Console.ReadKey(true).Key;
-                if (key == ConsoleKey.Escape || key == ConsoleKey.Q)
-                {
-                    selected = 1;
-                    break;
-                }
-                if (key == ConsoleKey.UpArrow || key == ConsoleKey.DownArrow)
-                {
-                    pickSound.Play();
-                    selected = Math.Clamp(selected + (key == ConsoleKey.UpArrow ? -1 : 1), 0, options.Length - 1);
-                }
-            }
-            while (key != ConsoleKey.Enter);
-
-            gameOverSound.Stop();
-            return selected == 0;
-        }
-
-        private void DrawGameOverPlate(int left, int top, string title, string message, string messageColor)
-        {
-            var inner = OverWidth - 2;
-            var horizontal = new string('─', inner);
-            WriteAt(left, top, "┌" + horizontal + "┐", PLATE_BORDER);
-            for (var row = 1; row < OverHeight - 1; row++)
-            {
-                WriteAt(left, top + row, "│" + new string(' ', inner) + "│", PLATE_BORDER);
-            }
-            WriteAt(left, top + OverHeight - 1, "└" + horizontal + "┘", PLATE_BORDER);
-
-            WriteAt(left + 1, top + 2, CenterIn(title, inner), messageColor);
-            WriteAt(left + 1, top + 4, CenterIn(message, inner), messageColor);
-        }
-
-        private void DrawGameOverMenu(int left, int top, string[] options, int selected, bool cursorOn)
-        {
-            var inner = OverWidth - 2;
-            var blockWidth = options.Max(option => option.Length) + 3; // "> " in front and room for the cursor
-            var blockLeft = (inner - blockWidth) / 2;
-            for (var i = 0; i < options.Length; i++)
-            {
-                var isSelected = i == selected;
-                var cursor = isSelected && cursorOn ? "█" : " ";
-                var line = new string(' ', blockLeft) + (isSelected ? "> " : "  ") + options[i] + cursor;
-                WriteAt(left + 1, top + i, line.PadRight(inner), isSelected ? GREEN : WHITE);
+                Console.SetCursorPosition(1, row + 1);
+                Console.Write(rows[row]);
             }
         }
 
-        private static string CenterIn(string text, int width)
+        private void DrawKeysAfterTheGame(string title)
         {
-            return (new string(' ', Math.Max(0, (width - text.Length) / 2)) + text).PadRight(width);
-        }
-
-        private static void WriteAt(int column, int row, string text, string color)
-        {
-            Console.SetCursorPosition(column, row);
-            Console.Write(text.Pastel(color).PastelBg(BACKGROUND_GREEN));
+            WritePanelLine(0, title, WHITE);
+            WritePanelLine(keysRow, "Enter again   Q quits", MUTED);
         }
 
         private const string FreeDot = "·";

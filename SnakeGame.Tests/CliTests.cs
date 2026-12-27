@@ -56,6 +56,7 @@ public sealed class CliTests : IDisposable
         Assert.Contains("--manual", text);
         Assert.Contains("--ai-typing", text);
         Assert.Contains("--ai-voice", text);
+        Assert.Contains("--bench", text);
         foreach (var setting in Setting.All.Where(s => s.IsGame))
         {
             Assert.Contains($"--{setting.Name}", text);
@@ -178,6 +179,7 @@ public sealed class CliTests : IDisposable
     [InlineData("play --ai", "--ai needs a value")]
     [InlineData("play --manual --ai-voice", "Choose one")]
     [InlineData("play --ai-typing --ai-voice", "Choose one")]
+    [InlineData("play --bench --ai-voice", "--manual only")]
     [InlineData("play --snake red", "Unknown option --snake")]
     [InlineData("play --snake-color red", "--snake-color must be one of")]
         [InlineData("play --speed turbo", "--speed must be one of")]
