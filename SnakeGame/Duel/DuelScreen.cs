@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Text;
 using SnakeGame.Core;
 using static SnakeGame.Colors;
@@ -17,19 +16,20 @@ internal sealed record DuelSide(string Name, Game Game, string Status, bool Aliv
 internal sealed record DuelInfo((string Text, string Color)[] Center, string[] Shared, string Keys);
 
 /// <summary>
-/// Two boards side by side, a big score over each, and the menu's rain in the room around them.
+/// Two boards side by side and a big score over each, on a <see cref="Glow"/> that fills the window.
 /// In a window too low for the big scores, they are written on one line.
 /// </summary>
 internal sealed class DuelScreen(GameSettings settings)
 {
     private const int Gap = 10;
     private const int ScoreRows = 8;
+    private const int ExtraRows = 3; // 1 above boards, 1 below boards, 1 above keys
 
     // Light green at the top of a big score, darker towards the bottom
     private static readonly string[] ScoreGradient = { SHIMMER_BRIGHT, RAIN_HEAD, "9ddfaa", SHIMMER_SOFT, "7fbf8a", "6fae7c", GREEN };
 
     private string[] drawn = Array.Empty<string>();
-    private Rain? rain;
+    private Glow? glow;
     private int left;
     private int top;
     private bool big = true;
@@ -40,22 +40,26 @@ internal sealed class DuelScreen(GameSettings settings)
 
     /// <summary>The smallest window the screen fits in.</summary>
     internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
-        ((settings.BoardWidth * 4) + 4 + Gap, settings.BoardHeight + 6);
+        ((settings.BoardWidth * 4) + 4 + Gap, settings.BoardHeight + 6 + ExtraRows);
 
-    /// <summary>Writes the rows that changed since the last call, and lets the rain fall around them.</summary>
+    /// <summary>Writes the rows that changed since the last call. The first call paints the whole window.</summary>
     internal void Draw(DuelSide first, DuelSide second, DuelInfo info)
     {
-        if (rain == null)
+        if (glow == null)
         {
             var (width, height) = (Console.WindowWidth, Console.WindowHeight);
-            big = height >= settings.BoardHeight + 6 + ScoreRows + 1;
+            big = height >= settings.BoardHeight + 6 + ScoreRows + 1 + ExtraRows;
             var rows = Frame(first, second, info).Length;
             left = Math.Max(0, (width - Columns) / 2);
             top = Math.Max(0, (height - rows) / 2);
-            Terminal.Clear(BACKGROUND_GREEN);
-            // The rain stays off the plate, so the two never write over each other
-            rain = new Rain(width, height, new Rectangle(left - 1, top, Columns + 2, rows));
-            rain.Prime();
+            glow = new Glow(width, height);
+            var background = new StringBuilder();
+            for (var row = 0; row < height; row++)
+            {
+                // Not the very last cell: writing there can scroll the console
+                background.Append($"\u001b[{row + 1};1H").Append(glow.Space(row, 0, row == height - 1 ? width - 1 : width));
+            }
+            Console.Write(background);
         }
 
         var frame = Frame(first, second, info);
@@ -69,17 +73,23 @@ internal sealed class DuelScreen(GameSettings settings)
         }
         drawn = frame;
         Console.Write(changed);
-        rain.Step();
     }
 
     internal string[] Frame(DuelSide first, DuelSide second, DuelInfo info)
     {
         var sides = new[] { first, second };
         var header = big ? BigHeader(sides, info) : SmallHeader(sides, info);
-        var boards = sides.Select(Board).ToArray();
+        // Before the first draw there is no window to fill, only the screen itself
+        var light = glow ?? new Glow(Columns, header.Length + settings.BoardHeight + 4 + ExtraRows);
 
-        var rows = new List<string>(header.Select(line => line.Render(Columns)));
-        rows.AddRange(boards[0].Select((row, i) => row + Paint(new string(' ', Gap), WHITE) + boards[1][i]));
+        var rows = new List<string>(header.Select((line, i) => line.Render(light, left, top + i, Columns)));
+        rows.Add(new Line().Render(light, left, top + rows.Count, Columns));
+
+        var boardTop = top + rows.Count;
+        var (mine, theirs) = (Board(light, first, left, boardTop), Board(light, second, left + FrameColumns + Gap, boardTop));
+        rows.AddRange(mine.Select((row, i) => row + light.Space(boardTop + i, left + FrameColumns, left + FrameColumns + Gap) + theirs[i]));
+
+        rows.Add(new Line().Render(light, left, top + rows.Count, Columns));
 
         var under = new Line();
         if (info.Shared.Length > 0)
@@ -93,10 +103,13 @@ internal sealed class DuelScreen(GameSettings settings)
                 under.Center(Middle(side), Join(sides[side].Stats, FrameColumns), BROWN);
             }
         }
+        rows.Add(under.Render(light, left, top + rows.Count, Columns));
+
+        rows.Add(new Line().Render(light, left, top + rows.Count, Columns));
+
         var keys = new Line();
         keys.Center(Columns / 2, info.Keys, MUTED);
-        rows.Add(under.Render(Columns));
-        rows.Add(keys.Render(Columns));
+        rows.Add(keys.Render(light, left, top + rows.Count, Columns));
         return rows.ToArray();
     }
 
@@ -111,7 +124,7 @@ internal sealed class DuelScreen(GameSettings settings)
 
     private Line[] BigHeader(DuelSide[] sides, DuelInfo info)
     {
-        var lines = Enumerable.Range(0, ScoreRows + 3).Select(_ => new Line()).ToArray();
+        var lines = Enumerable.Range(0, ScoreRows + 4).Select(_ => new Line()).ToArray();
         for (var side = 0; side < 2; side++)
         {
             var player = sides[side];
@@ -125,8 +138,8 @@ internal sealed class DuelScreen(GameSettings settings)
             lines[^1].Center(Middle(side), player.Status, player.Alive ? LIVE_GREEN : RED);
         }
 
-        // The title on top, the rest spread over every other row
-        for (var i = 0; i < info.Center.Length && i * 2 < lines.Length; i++)
+        // The title on top, the rest spread over every other row without colliding with status
+        for (var i = 0; i < info.Center.Length && i * 2 < lines.Length - 1; i++)
         {
             lines[i * 2].Center(Columns / 2, info.Center[i].Text, info.Center[i].Color);
         }
@@ -160,21 +173,26 @@ internal sealed class DuelScreen(GameSettings settings)
             : flash % 2 == 0 ? SHIMMER_BRIGHT : LIVE_GREEN;
 
     /// <summary>The board with its walls, in a double frame: BoardHeight + 2 rows.</summary>
-    private string[] Board(DuelSide side)
+    /// <param name="column">Where on the window the board starts, for the background of its frame.</param>
+    private string[] Board(Glow light, DuelSide side, int column, int row)
     {
         var game = side.Game;
         var frame = side.Alive ? GREEN : RED;
         var wallColor = side.Alive ? Theme.WallColor(settings.BoardColor) : RED;
         var wall = Theme.Board(settings.BoardColor);
-        var edge = Paint("║", frame);
+        string Edge(int at, int down) => light.Text(column + at, row + down, "║", frame);
         var sideWall = Paint(wall, wallColor, WALL_BG);
-        var topWall = edge + Paint(string.Concat(Enumerable.Repeat(wall, BoardColumns)), wallColor, WALL_BG) + edge;
+        var topWall = Paint(string.Concat(Enumerable.Repeat(wall, BoardColumns)), wallColor, WALL_BG);
 
-        var inside = side.Covered ? GameOverArt.Cover(game.Width * 2, game.Height) : Cells(side);
-        var rows = new List<string> { Paint("╔" + new string('═', BoardColumns) + "╗", frame), topWall };
-        rows.AddRange(inside.Select(row => edge + sideWall + row + sideWall + edge));
-        rows.Add(topWall);
-        rows.Add(Paint("╚" + new string('═', BoardColumns) + "╝", frame));
+        var inside = (side.Covered ? GameOverArt.Cover(game.Width * 2, game.Height) : Cells(side))
+            .Select(cells => sideWall + cells + sideWall)
+            .Prepend(topWall)
+            .Append(topWall)
+            .ToArray();
+
+        var rows = new List<string> { light.Text(column, row, "╔" + new string('═', BoardColumns) + "╗", frame) };
+        rows.AddRange(inside.Select((cells, i) => Edge(0, i + 1) + cells + Edge(FrameColumns - 1, i + 1)));
+        rows.Add(light.Text(column, row + rows.Count, "╚" + new string('═', BoardColumns) + "╝", frame));
         return rows.ToArray();
     }
 
@@ -213,7 +231,8 @@ internal sealed class DuelScreen(GameSettings settings)
         internal void Center(int column, string text, string color, string background = BACKGROUND_GREEN) =>
             parts.Add((column - (text.Length / 2), text, color, background));
 
-        internal string Render(int width)
+        /// <param name="left">The window's column and row the line starts on.</param>
+        internal string Render(Glow light, int left, int top, int width)
         {
             var row = new StringBuilder();
             var at = 0;
@@ -221,10 +240,12 @@ internal sealed class DuelScreen(GameSettings settings)
             {
                 var start = Math.Max(at, column);
                 var fit = text[..Math.Clamp(width - start, 0, text.Length)];
-                row.Append(Paint(new string(' ', Math.Max(0, start - at)), WHITE)).Append(Paint(fit, color, background));
+                row.Append(light.Space(top, left + at, left + start));
+                // Without a background of its own a text lies on the light
+                row.Append(background == BACKGROUND_GREEN ? light.Text(left + start, top, fit, color) : Paint(fit, color, background));
                 at = start + fit.Length;
             }
-            return row.Append(Paint(new string(' ', Math.Max(0, width - at)), WHITE)).ToString();
+            return row.Append(light.Space(top, left + at, left + width)).ToString();
         }
     }
 }
