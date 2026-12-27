@@ -179,6 +179,7 @@ public sealed class CliTests : IDisposable
     [InlineData("play --ai", "--ai needs a value")]
     [InlineData("play --manual --ai-voice", "Choose one")]
     [InlineData("play --ai-typing --ai-voice", "Choose one")]
+    [InlineData("play --bench --ai-voice", "--manual only")]
     [InlineData("play --snake red", "Unknown option --snake")]
     [InlineData("play --snake-color red", "--snake-color must be one of")]
         [InlineData("play --speed turbo", "--speed must be one of")]

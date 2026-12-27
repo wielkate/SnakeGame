@@ -4,7 +4,7 @@ using static SnakeGame.Colors;
 
 namespace SnakeGame;
 
-/// <summary>Two boards with a scoreboard between them. The board of a snake that failed turns red and says why.</summary>
+/// <summary>Two boards with a scoreboard between them. A snake that failed gets red walls and GAME OVER over its board.</summary>
 internal sealed class BenchScreen(GameSettings settings, string[] models)
 {
     private const int CenterWidth = 24;
@@ -93,8 +93,16 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
             Paint(string.Concat(Enumerable.Repeat(wall, width)), wallColor, WALL_BG),
         };
 
+        if (failed)
+        {
+            var side = Paint(wall, wallColor, WALL_BG);
+            rows.AddRange(GameOverArt.Cover(game.Width * 2, game.Height).Select(row => side + row + side));
+            rows.Add(Paint(string.Concat(Enumerable.Repeat(wall, width)), wallColor, WALL_BG));
+            return rows;
+        }
+
         var cells = Cells(snake);
-        var plate = snake.End is { } end ? Plate(snake, end) : new List<(string, string)>();
+        var plate = snake.End == EndReason.Won ? WinPlate(snake) : new List<(string, string)>();
         var plateTop = (game.Height - plate.Count) / 2;
         var plateLeft = (game.Width - (PlateWidth / 2)) / 2; // in cells
         for (var y = 0; y < game.Height; y++)
@@ -137,31 +145,20 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
             }
         }
 
-        var crashed = snake.End is EndReason.Wall or EndReason.Self or EndReason.Obstacle;
-        cells[game.Head.X, game.Head.Y] = Paint(crashed ? "🔴" : Theme.Head(settings.SnakeColor), WHITE, BOARD_BG);
+        cells[game.Head.X, game.Head.Y] = Paint(Theme.Head(settings.SnakeColor), WHITE, BOARD_BG);
         return cells;
     }
 
-    private static List<(string Text, string Color)> Plate(BenchSnake snake, EndReason end)
+    private static List<(string Text, string Color)> WinPlate(BenchSnake snake)
     {
-        var reason = end switch
-        {
-            EndReason.Wall => "Hit the wall",
-            EndReason.Self => "Ate itself",
-            EndReason.Obstacle => "Hit an obstacle",
-            EndReason.Stalled => $"{snake.StallLimit} moves, no fruit",
-            EndReason.Won => "Board full",
-            _ => "Server error",
-        };
-        var color = end == EndReason.Won ? LIVE_GREEN : RED;
         var inner = PlateWidth - 2;
         return new List<(string, string)>
         {
-            ("┌" + new string('─', inner) + "┐", color),
-            ("│" + Center(end == EndReason.Won ? "YOU WIN" : "GAME OVER", inner) + "│", color),
-            ("│" + Center(reason, inner) + "│", color),
-            ("│" + Center($"fruits {snake.Game.Score}, {Clock(snake.Time)}", inner) + "│", color),
-            ("└" + new string('─', inner) + "┘", color),
+            ("┌" + new string('─', inner) + "┐", LIVE_GREEN),
+            ("│" + Center("YOU WIN", inner) + "│", LIVE_GREEN),
+            ("│" + Center("Board full", inner) + "│", LIVE_GREEN),
+            ("│" + Center($"fruits {snake.Game.Score}, {Clock(snake.Time)}", inner) + "│", LIVE_GREEN),
+            ("└" + new string('─', inner) + "┘", LIVE_GREEN),
         };
     }
 

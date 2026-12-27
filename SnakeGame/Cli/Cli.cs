@@ -99,7 +99,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
     private static string PlayHelp => $"""
         Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
-               snake-game play --bench [--models <left>,<right>] [--games <n>] [--headless] [options]
+               snake-game play --bench [--manual] [--models <left>,<right>] [--games <n>] [--headless] [options]
 
         Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
         With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
@@ -113,6 +113,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
           --bench        Two local models play side by side (Ollama or LM Studio; see local-ai-url,
                          local-ai-model and local-ai-model-2). Results go to benchmark/<model>/.
           --models a,b   The two models, for this run only
+          --manual       Set the board up by hand first (speed and snake color do not change how fast models play)
           --games n      How many games (default {BenchRunner.DefaultGames})
           --headless     Do not draw the boards: one line per finished game
 
@@ -301,9 +302,9 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         {
             throw new UsageException($"--{benchOnly} goes with --bench.");
         }
-        if (bench && chosen.Count > 0)
+        if (bench && chosen.Any(mode => mode != SetupMode.Manual))
         {
-            throw new UsageException("--bench takes no setup: set the board with options, such as --width.");
+            throw new UsageException("--bench goes with --manual only: the AI setups are for a game you play.");
         }
 
         var config = store.LoadOrCreate();
@@ -324,7 +325,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
         if (bench)
         {
-            return await BenchAsync(args, config.GameDefaults(), new Services(config, environment));
+            return await BenchAsync(args, config.GameDefaults(), new Services(config, environment), manual: chosen.Count > 0);
         }
 
         if (!Terminal.IsInteractive)
@@ -376,7 +377,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         return 0;
     }
 
-    private async Task<int> BenchAsync(Args args, GameSettings settings, Services services)
+    private async Task<int> BenchAsync(Args args, GameSettings settings, Services services, bool manual)
     {
         var models = args.Options.TryGetValue("models", out var list)
             ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -396,6 +397,30 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
 
         var headless = args.Flags.Contains("headless");
+        if (manual)
+        {
+            if (!Terminal.IsInteractive)
+            {
+                error.WriteLine("snake-game: --manual needs a terminal: input and output must not be redirected.");
+                return 1;
+            }
+
+            GameSettings? chosen;
+            Terminal.Enter();
+            try
+            {
+                chosen = ManualSetupScreen.Show(settings, escape: "quit", enter: "start");
+            }
+            finally
+            {
+                Terminal.Leave();
+            }
+            if (chosen == null)
+            {
+                return 0;
+            }
+            settings = chosen;
+        }
         if (!headless)
         {
             if (!Terminal.IsInteractive)

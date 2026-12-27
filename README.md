@@ -48,10 +48,11 @@ ollama pull gemma4:e4b
 snake-game play --bench
 ```
 
-Two models play side by side, with a scoreboard between the boards. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails turns its board red and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
+Two models play side by side, with a scoreboard between the boards. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails gets red walls and GAME OVER over its board, and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
 
 ```bash
 snake-game play --bench --games 5 --models qwen3.5:4b,granite4.1:3b
+snake-game play --bench --manual     # set the board up by hand first
 snake-game play --bench --headless   # no boards, one line per finished game
 ```
 

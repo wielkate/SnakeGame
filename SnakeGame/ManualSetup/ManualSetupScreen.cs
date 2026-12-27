@@ -27,8 +27,13 @@ namespace SnakeGame
 
         private enum Setting { Height, Width, Fruit, Obstacles, Speed, Board, Snake }
 
-        private ManualSetupScreen()
+        private readonly string escape;
+        private readonly string enter;
+
+        private ManualSetupScreen(string escape, string enter)
         {
+            this.escape = escape;
+            this.enter = enter;
             var roomy = Console.WindowWidth >= 110;
             listWidth = roomy ? 44 : 36;
             previewWidth = roomy ? 54 : 42;
@@ -42,12 +47,14 @@ namespace SnakeGame
 
         private int PreviewLeft => left + listWidth + Gap;
 
-        internal static GameSettings Show(GameSettings defaults)
+        /// <param name="escape">What Esc does, for the key hints.</param>
+        /// <param name="enter">What Enter does, for the key hints.</param>
+        internal static GameSettings Show(GameSettings defaults, string escape = "next mode", string enter = "play")
         {
             settings = defaults.Normalize();
             selectedRowIndex = 0;
             // Esc leaves without settings
-            if (!new ManualSetupScreen().Run())
+            if (!new ManualSetupScreen(escape, enter).Run())
             {
                 return null;
             }
@@ -158,8 +165,8 @@ namespace SnakeGame
             Write(left, top + BoxHeight + 1,
                 Text("↑↓", RAIN_HEAD) + Text(" choose   ", GREY) +
                 Text("←→", RAIN_HEAD) + Text(" change   ", GREY) +
-                Text("Esc", RAIN_HEAD) + Text(" next mode   ", GREY) +
-                Text("Enter", RAIN_HEAD) + Text(" play", GREY));
+                Text("Esc", RAIN_HEAD) + Text($" {escape}   ", GREY) +
+                Text("Enter", RAIN_HEAD) + Text($" {enter}", GREY));
         }
 
         private void DrawRows()

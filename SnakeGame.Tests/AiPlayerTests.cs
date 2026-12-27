@@ -114,6 +114,21 @@ public class AiPlayerTests
     }
 
     [Fact]
+    public async Task A_failed_board_is_covered_without_any_text()
+    {
+        var snake = new BenchSnake(new Game(24, 18, 0, 0, new Random(1)),
+            (_, _) => Task.FromResult<Direction?>(Direction.Down), TimeSpan.FromSeconds(5), new object());
+        await snake.RunAsync(() => TimeSpan.Zero);
+        var screen = new BenchScreen(new GameSettings(), new[] { "a", "b" });
+
+        var frame = string.Join("\n", screen.Frame(1, 1, TimeSpan.Zero, new[] { snake, snake }, (0, 0)));
+
+        Assert.Contains("FAILED", frame);
+        Assert.DoesNotContain("GAME OVER", frame); // drawn in pixels
+        Assert.DoesNotContain("Hit the wall", frame);
+    }
+
+    [Fact]
     public void The_report_reads_the_same_in_every_locale()
     {
         var culture = CultureInfo.CurrentCulture;
