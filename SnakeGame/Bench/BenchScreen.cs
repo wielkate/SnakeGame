@@ -12,6 +12,10 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
     private const int PlateWidth = 24; // even, so it covers whole cells
 
     private string[] drawn = Array.Empty<string>();
+    private int? baseline;
+
+    /// <summary>What the baseline scored on the board of the game now shown.</summary>
+    internal void ShowBaseline(int fruits) => baseline = fruits;
 
     /// <summary>The columns and rows the screen needs for these settings.</summary>
     internal static (int Columns, int Rows) RequiredSize(GameSettings settings) =>
@@ -62,6 +66,10 @@ internal sealed class BenchScreen(GameSettings settings, string[] models)
         Add("invalid", s => s.Invalid.ToString());
         rows.Add(Metric(wins.Left.ToString(), "wins", wins.Right.ToString(), WHITE));
         rows.Add(Paint(new string('─', CenterWidth), PLATE_BORDER));
+        if (baseline is { } target)
+        {
+            rows.Add(Paint(Center($"baseline: {target} fruits", CenterWidth), WHITE));
+        }
         rows.Add(Paint(Center("Q quits", CenterWidth), MUTED));
         return rows;
     }

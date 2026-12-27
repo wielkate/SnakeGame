@@ -112,6 +112,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         Benchmark:
           --bench        Two local models play side by side (Ollama or LM Studio; see local-ai-url,
                          local-ai-model and local-ai-model-2). Results go to benchmark/<model>/.
+                         A path-finding baseline plays the same boards, into benchmark/baseline/.
           --models a,b   The two models, for this run only
           --manual       Set the board up by hand first (speed and snake color do not change how fast models play)
           --games n      How many games (default {BenchRunner.DefaultGames})

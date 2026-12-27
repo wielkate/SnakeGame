@@ -8,7 +8,7 @@ namespace SnakeGame;
 
 /// <summary>
 /// Two local models play the same boards side by side. Each game starts with both models loaded, one stopwatch
-/// times both, and a snake that fails waits for the other. Results are saved after every game.
+/// times both, and a snake that fails waits for the other. <see cref="BaselinePlayer"/> plays each board too. Results are saved after every game.
 /// </summary>
 internal sealed class BenchRunner(HttpClient http, string url, string[] models, GameSettings settings, int games, TextWriter output)
 {
@@ -20,11 +20,14 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
 
     private readonly LocalModelClient[] clients = models.Select(m => new LocalModelClient(http, url, m)).ToArray();
     private readonly List<BenchResult>[] results = { new(), new() };
+    private readonly List<BenchResult> baseline = new();
     private readonly string started = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
     /// <summary>The folder the results of each model go to, under the current folder.</summary>
-    private string ResultPath(int side, string extension) =>
-        Path.Combine("benchmark", BenchReport.Folder(models[side]), $"{started}.{extension}");
+    private string ResultPath(int side, string extension) => ResultPath(models[side], extension);
+
+    private string ResultPath(string player, string extension) =>
+        Path.Combine("benchmark", BenchReport.Folder(player), $"{started}.{extension}");
 
     /// <summary>Loads both models, or says why they cannot be used. Loading is never part of a game's time.</summary>
     internal async Task<string?> LoadAsync(CancellationToken cancellationToken = default)
@@ -75,6 +78,8 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
         for (var game = 1; game <= games; game++)
         {
             var seed = Random.Shared.Next();
+            var yardstick = await PlayBaselineAsync(seed, cancellationToken);
+            screen?.ShowBaseline(yardstick.Game.Score);
             BenchSnake[] snakes;
             for (var attempt = 1; ; attempt++)
             {
@@ -96,6 +101,11 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
                 }
             }
 
+            baseline.Add(BenchResult.Of(game, seed, yardstick));
+            if (screen == null)
+            {
+                output.WriteLine($"Game {game,3}/{games}  {"baseline",-20} {yardstick.Game.Score,3} fruits");
+            }
             for (var side = 0; side < 2; side++)
             {
                 results[side].Add(BenchResult.Of(game, seed, snakes[side]));
@@ -115,13 +125,27 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
         return true;
     }
 
+    /// <summary>The same settings and seed give every player the same obstacles and first fruits.</summary>
+    // The walls take two rows, and one column of the grid.
+    private Game NewGame(int seed) =>
+        new(settings.BoardWidth - 1, settings.BoardHeight - 2, settings.FruitsNumber, settings.ObstaclesNumber, new Random(seed));
+
+    /// <summary>The baseline's game. It needs no server and takes about a second at most.</summary>
+    private async Task<BenchSnake> PlayBaselineAsync(int seed, CancellationToken cancellationToken)
+    {
+        var snake = new BenchSnake(NewGame(seed),
+            (game, _) => Task.FromResult<Direction?>(BaselinePlayer.Choose(game)), MoveTimeout, new object());
+        var stopwatch = Stopwatch.StartNew();
+        await Task.Run(() => snake.RunAsync(() => stopwatch.Elapsed, cancellationToken), cancellationToken);
+        return snake;
+    }
+
     /// <summary>One game of both models. A server error stops the other snake too, as the game does not count.</summary>
     private async Task<BenchSnake[]> PlayAsync(int game, int seed, BenchScreen? screen, CancellationToken cancellationToken)
     {
         var gate = new object();
-        // The same seed gives the same obstacles and first fruits. The walls take two rows, and one column of the grid.
         var snakes = clients.Select(client => new BenchSnake(
-            new Game(settings.BoardWidth - 1, settings.BoardHeight - 2, settings.FruitsNumber, settings.ObstaclesNumber, new Random(seed)),
+            NewGame(seed),
             new AiPlayer(client).AskAsync, MoveTimeout, gate)).ToArray();
         var wins = (results[0].Zip(results[1]).Count(p => p.First.Fruits > p.Second.Fruits),
             results[0].Zip(results[1]).Count(p => p.First.Fruits < p.Second.Fruits));
@@ -179,8 +203,10 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ResultPath(side, "csv"))!);
             File.WriteAllText(ResultPath(side, "csv"), BenchReport.Csv(board, models[1 - side], results[side]));
-            File.WriteAllText(ResultPath(side, "md"), BenchReport.Summary(models[side], models[1 - side], results[side], results[1 - side], setup));
+            File.WriteAllText(ResultPath(side, "md"), BenchReport.Summary(models[side], models[1 - side], results[side], results[1 - side], setup, baseline));
         }
+        Directory.CreateDirectory(Path.GetDirectoryName(ResultPath("baseline", "csv"))!);
+        File.WriteAllText(ResultPath("baseline", "csv"), BenchReport.Csv(board, "-", baseline));
     }
 
     /// <summary>Where the results are, or nothing when no game was finished.</summary>

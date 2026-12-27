@@ -35,7 +35,8 @@ public static class BenchReport
     }
 
     /// <summary>The averages of one model, and how it did against the other: more fruits wins a game.</summary>
-    public static string Summary(string model, string opponent, IReadOnlyList<BenchResult> own, IReadOnlyList<BenchResult> other, string setup)
+    public static string Summary(string model, string opponent, IReadOnlyList<BenchResult> own, IReadOnlyList<BenchResult> other, string setup,
+        IReadOnlyList<BenchResult> baseline)
     {
         var pairs = own.Zip(other).ToList();
         var text = new StringBuilder();
@@ -46,6 +47,7 @@ public static class BenchReport
         if (own.Count > 0)
         {
             text.Append(CultureInfo.InvariantCulture, $"- Fruits per game: {own.Average(r => r.Fruits):0.0}\n");
+            text.Append(CultureInfo.InvariantCulture, $"- Baseline fruits per game, same boards: {baseline.Average(r => r.Fruits):0.0}\n");
             text.Append(CultureInfo.InvariantCulture, $"- Moves per game: {own.Average(r => r.Moves):0.0}\n");
             text.Append(CultureInfo.InvariantCulture, $"- Time per game: {own.Average(r => r.Time.TotalSeconds):0.0} s\n");
             text.Append(CultureInfo.InvariantCulture, $"- p95 latency, average of the games: {own.Average(r => r.P95Latency.TotalMilliseconds):0} ms\n");

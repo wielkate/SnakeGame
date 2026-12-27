@@ -129,6 +129,18 @@ public class AiPlayerTests
     }
 
     [Fact]
+    public async Task The_baseline_eats_many_fruits_without_crashing()
+    {
+        var snake = new BenchSnake(new Game(10, 10, 3, 3, new Random(1)),
+            (game, _) => Task.FromResult<Direction?>(BaselinePlayer.Choose(game)), TimeSpan.FromSeconds(5), new object());
+
+        await snake.RunAsync(() => TimeSpan.Zero);
+
+        Assert.True(snake.End is EndReason.Stalled or EndReason.Won, $"ended: {snake.End}");
+        Assert.True(snake.Game.Score > 50, $"fruits: {snake.Game.Score}");
+    }
+
+    [Fact]
     public void The_report_reads_the_same_in_every_locale()
     {
         var culture = CultureInfo.CurrentCulture;
@@ -138,7 +150,7 @@ public class AiPlayerTests
             var result = new BenchResult(1, 7, 3, 40, TimeSpan.FromSeconds(12.5), TimeSpan.FromMilliseconds(900), 2, EndReason.Self);
 
             Assert.EndsWith("\n1,7,25x20,other,3,40,12.5,900,2,self\n", BenchReport.Csv("25x20", "other", new[] { result }));
-            Assert.Contains("Fruits per game: 3.0", BenchReport.Summary("a", "b", new[] { result }, new[] { result }, ""));
+            Assert.Contains("Fruits per game: 3.0", BenchReport.Summary("a", "b", new[] { result }, new[] { result }, "", new[] { result }));
             Assert.Equal("qwen3.5_4b", BenchReport.Folder("qwen3.5:4b"));
         }
         finally
