@@ -34,7 +34,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Sounds\*.wav" CopyToOutputDirectory="PreserveNewest" Pack="false" />
+    <Content Include="Sounds\*.wav;Sounds\*.mp3" CopyToOutputDirectory="PreserveNewest" Pack="false" />
   </ItemGroup>
 
 </Project>
