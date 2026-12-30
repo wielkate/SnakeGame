@@ -172,6 +172,8 @@ Game options for `play` are `--speed`, `--snake-color`, `--board`, `--height`, `
 
 The file is `%APPDATA%\snakegame\config.toml` on Windows and `~/.config/snakegame/config.toml` elsewhere (`snake-game config path` prints it; `SNAKE_CONFIG` moves it). It holds your keys, so on macOS and Linux only you can read it. Environment variables beat the file: `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_STT_MODEL`, `OPENROUTER_TTS_MODEL`, `ELEVENLABS_API_KEY`, `ELEVENLABS_STT_MODEL`, `ELEVENLABS_TTS_MODEL`, `ELEVENLABS_VOICE_ID`. Every model has a default, so the file always shows what is used; OpenRouter's two speech models are used unless the ElevenLabs key is set.
 
+Snake's fixed lines (the menu's welcome and retry, and the chat's greeting) are synthesized once and then played from a local cache, so they cost no text-to-speech credits after the first time. The cache is in `snakegame/voice-cache` under `%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux and `~/Library/Application Support` on macOS. A new voice or speech model gets its own files; delete the folder to have the lines made again.
+
 On Windows voice mode uses the system's own audio, so nothing needs installing. On macOS and Linux the microphone is read through ffmpeg. If it picks the wrong one: `snake-game set microphone <name>` (part of the device name or its number on Windows, a PulseAudio source on Linux, a device index on macOS). If the microphone fails, the chat goes on by typing.
 
 ### AI eval results (2026-12-26)

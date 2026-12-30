@@ -11,7 +11,7 @@ namespace SnakeGame
     internal static class MenuVoice
     {
         internal const string Welcome = "Welcome to the Snake Game! How would you like to set it up: manually, with AI by typing, or with AI by voice?";
-        private const string Again = "Sorry, I did not catch that. Manually, AI by typing, or AI by voice?";
+        internal const string Again = "Sorry, I did not catch that. Manually, AI by typing, or AI by voice?";
 
         private const int Rounds = 3;
         private const double WaitForSpeechSeconds = 12;
