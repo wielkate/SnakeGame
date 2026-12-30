@@ -161,7 +161,8 @@ internal sealed class Voice(Services services) : IDisposable
     /// <param name="started">Called when the sound begins to play.</param>
     internal async Task Speak(string text, CancellationToken cancellationToken, Action? started = null)
     {
-        var mp3 = await services.Speech().SpeakAsync(text, cancellationToken);
+        var speech = services.Speech(); // first, so that without a key nothing is said at all
+        var mp3 = await RecordedLines.Find(text, cancellationToken) ?? await speech.SpeakAsync(text, cancellationToken);
         if (windows != null)
         {
             await windows.Play(mp3, TimeSpan.FromMilliseconds(LeadInMilliseconds), started, cancellationToken);

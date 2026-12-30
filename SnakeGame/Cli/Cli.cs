@@ -338,7 +338,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         // Game options without a mode flag mean "play now": no menu, no setup, no loading screen
         var direct = chosen.Count == 0 && args.Options.Count > 0;
         var defaults = config.GameDefaults();
-        var services = new Services(config, environment, Services.DefaultVoiceCache());
+        var services = new Services(config, environment);
         var (columns, rows) = ConsoleGame.RequiredSize(defaults);
         if (Console.WindowWidth < columns || Console.WindowHeight < rows)
         {
