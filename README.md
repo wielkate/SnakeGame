@@ -42,19 +42,19 @@ snake-game play --ai-typing         # describe the game you want
 
 ## You against the baseline
 
-In a normal game a second board shows the baseline, a path-finding player with no model. It starts with the same obstacles and first fruits and moves at your speed, with its score over its board. When you crash, GAME OVER covers your board and the baseline plays on: Enter starts a new game, Q or Esc quits. The two boards need a terminal of 114 x 26 at the default size, and from 35 rows the scores are drawn big; in a smaller one you play without the baseline.
+In a normal game a second board shows the baseline, a path-finding player with no model. It starts with the same obstacles and first fruits and moves at your speed, with its score over its board. When you crash, GAME OVER covers your board and the baseline plays on: Enter starts a new game, Q or Esc quits.
 
 ## Benchmark: two local models
 
 ```bash
-ollama pull qwen3.5:4b
-ollama pull gemma4:e4b
+ollama pull qwen3.5:4b   # 4.0 GB
+ollama pull gemma4:e4b   # 6.6 GB
 snake-game play --bench
 ```
 
-Two models play side by side, with a scoreboard between the boards. On macOS `./scripts/setup-mac.sh` installs Ollama and pulls both.
+Both models are loaded at the same time and answer side by side, sharing the machine, so latency is higher than for a model running alone: on screen, the remaining snake visibly speeds up once the other is out. The difference has not been measured.
 
-A baseline with no model, `BaselinePlayer`, plays every board too: the shortest safe way to a fruit, otherwise following its own tail. It nearly fills the board, so read it as a ceiling. Its fruits are on the scoreboard and in each summary, and its games in `benchmark/baseline/`. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded, and one stopwatch times both. Each moves as fast as it answers. Nothing helps them: after an unusable answer, or none within 10 seconds, the snake goes straight on. A snake that fails gets red walls and GAME OVER over its board, and waits for the other. A game also ends after as many moves without a fruit as the board has cells.
+A baseline with no model, `BaselinePlayer`, plays every board too: the shortest safe way to a fruit, otherwise following its own tail. Its games in `benchmark/baseline/`. Both start on the same board (same obstacles and first fruits; later fruits are random) once both are loaded. Each moves as fast as it answers.
 
 ```bash
 snake-game play --bench --games 5 --models qwen3.5:4b,granite4.1:3b
@@ -62,9 +62,27 @@ snake-game play --bench --manual     # set the board up by hand first
 snake-game play --bench --headless   # no boards, one line per finished game
 ```
 
-30 games are played unless `--games` says otherwise. Each model's fruits, moves, time, p95 latency, invalid answers and end reason go to `benchmark/<model>/` under the folder you run it from, as a CSV with one row per game and a Markdown summary. Both models must fit in memory together. They share the machine, so compare times only between runs on the same one.
+### Results (2026-12-30)
 
-The boards need a terminal of at least 114 x 26 at the default size (`--width 15 --height 15` needs 74 x 21); from 35 rows the scores are drawn big.
+![snake-llm-benchmark.gif](docs/snake-llm-benchmark.gif)
+
+30 games on a 15x15 board with 5 fruits and 5 obstacles, on macOS 26.4 with 14 logical processors and 48 GB of memory.
+
+| Metric (per game unless noted)   | qwen3.5:4b | gemma4:e4b | Baseline (no model) |
+|----------------------------------|-----------:|-----------:|--------------------:|
+| Download size                    |     4.0 GB |     6.6 GB |                   - |
+| Games won against the other model |        28 |          1 |                   - |
+| Fruits, average                  |       13.0 |        2.5 |               168.6 |
+| Fruits, median                   |         11 |          2 |                 169 |
+| Fruits, best game                |         34 |          7 |                 172 |
+| Moves, average                   |        217 |         68 |                   - |
+| Time per move, average           |     0.92 s |     1.39 s |              < 1 ms |
+| p95 latency, average of games    |     1.65 s |     2.08 s |                   - |
+| Invalid answers                  |  0 of 6501 |  0 of 2042 |                   - |
+| Ended: wall / self / obstacle    | 1 / 10 / 6 | 25 / 0 / 0 |           0 / 0 / 0 |
+| Ended: stalled                   |         13 |          5 |                  30 |
+
+**Verdict:** `qwen3.5:4b` is clearly the better player of the two. It won 28 of 30 games, ate about five times as many fruits, answered faster and is the smaller download. Neither model is close to plain path finding: qwen averages 8% of the baseline's fruits. Every answer was a valid move, so structured output guarantees the format, not a good decision.
 
 LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` and `local-ai-model-2` to the models you loaded.
 
@@ -84,9 +102,7 @@ LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, the
 
 ## Installation
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
-
-On macOS, `./scripts/setup-mac.sh` (run after cloning) installs the SDK, ffmpeg and Ollama if they are missing, and pulls the two benchmark models (several GB), with [Homebrew](https://brew.sh), which it also installs if needed.
+On macOS, `./scripts/setup-mac.sh` (run after cloning) installs homebrew, the SDK, ffmpeg and Ollama if they are missing, and pulls the two benchmark models.
 
 ```bash
 git clone https://github.com/wielkate/SnakeGame.git
@@ -184,8 +200,17 @@ Each case was asked up to 5 time(s) per model. *Flaky* cases passed some runs an
 | Cost per request           |                     $0.00046 |                     $0.00034 |                     $0.00011 |                          $0.00000 |
 
 # Verdict
-`google/gemini-3.1-flash-lite` is the best overall pick here leading in pass rate (74%), consistency (100%), and gathering/injection handling at a modest cost—though all models still suffer from heavy flakiness, error rates (16–37), and weak multilingual/memory scores.
-`nvidia/nemotron-3.5-super-vl:free` is not viable despite being free, and `google/gemini-2.5-flash-lite` is cut short by a 403 quota/key error.
+
+The pass rate above counts timeouts and provider errors as failures, so it mixes model quality with availability. Counting only the chats the model answered:
+
+| Model                             | Answered chats passed | Chats lost to timeouts or provider errors |
+|-----------------------------------|----------------------:|------------------------------------------:|
+| google/gemini-3.5-flash-lite      |       95% (58 of 61) |                                  19 of 80 |
+| google/gemini-3.1-flash-lite      |       92% (59 of 64) |                                  16 of 80 |
+| google/gemini-2.5-flash-lite      |       64% (44 of 69) |                                   4 of 73 |
+| nvidia/nemotron-3.5-super-vl:free |       44% (19 of 43) |                                  37 of 80 |
+
+On answer quality the Gemini 3.1 and 3.5 Flash Lite models are too close to rank on this sample. `google/gemini-3.1-flash-lite` is the pick: it costs less per request ($0.00034 against $0.00046).
 
 ### Resources
 
