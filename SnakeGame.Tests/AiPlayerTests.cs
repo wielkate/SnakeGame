@@ -43,6 +43,38 @@ public class AiPlayerTests
             map);
     }
 
+    [Fact]
+    public async Task The_reason_prompt_asks_for_a_reason_before_the_move()
+    {
+        var model = new FakeModel(() => Says("""{"reason":"Food is below.","move":"down"}"""));
+
+        var move = await new AiPlayer(new LocalModelClient(new HttpClient(model)), Prompt.Reason).AskAsync(new Game(3, 3, 0, 0, new Random(1)));
+
+        Assert.Equal(Direction.Down, move);
+        using var body = JsonDocument.Parse(model.Bodies.Single());
+        var schema = body.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema");
+        Assert.Equal(["reason", "move"], schema.GetProperty("properties").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(200, body.RootElement.GetProperty("max_tokens").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_history_prompt_tells_the_last_moves_and_the_moves_without_food()
+    {
+        var model = new FakeModel(() => Says("""{"move":"right"}"""));
+        var player = new AiPlayer(new LocalModelClient(new HttpClient(model)), Prompt.History);
+        var game = new Game(10, 10, 0, 0, new Random(1));
+
+        await player.AskAsync(game);
+        game.Tick(Direction.Right);
+        await player.AskAsync(game);
+        game.Tick(Direction.Down);
+        await player.AskAsync(game);
+
+        using var body = JsonDocument.Parse(model.Bodies.Last());
+        var state = body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString();
+        Assert.StartsWith("Your last moves, oldest first: right, down\nMoves since you last ate: 2 (the game ends at 100)\n", state);
+    }
+
     [Theory]
     [InlineData("""{"move":"up"}""")]
     [InlineData("I would go right")]

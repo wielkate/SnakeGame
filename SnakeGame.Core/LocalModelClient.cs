@@ -17,22 +17,28 @@ public sealed class LocalModelClient(HttpClient http, string url = LocalModelCli
         "Pick the next move to eat as much food as you can and stay alive.";
 
     /// <summary>One of <paramref name="allowed"/>, or null when the answer names none of them.</summary>
+    /// <param name="hint">Added to the instructions, when not empty.</param>
+    /// <param name="reason">The answer starts with a reason, so the model writes it before it picks the move.</param>
     /// <exception cref="HttpRequestException">The server cannot be reached or answers with an error.</exception>
-    public async Task<Direction?> ChooseAsync(string state, IReadOnlyList<Direction> allowed, CancellationToken cancellationToken = default)
+    public async Task<Direction?> ChooseAsync(string state, IReadOnlyList<Direction> allowed, CancellationToken cancellationToken = default,
+        string hint = "", bool reason = false)
     {
+        var move = new { type = "string", @enum = allowed.Select(Name).ToArray() };
+        // The model writes the properties in this order
+        object properties = reason ? new { reason = new { type = "string" }, move } : new { move };
         var schema = new
         {
             type = "object",
-            properties = new { move = new { type = "string", @enum = allowed.Select(Name).ToArray() } },
-            required = new[] { "move" },
+            properties,
+            required = reason ? new[] { "reason", "move" } : new[] { "move" },
         };
         var payload = new
         {
             model,
-            messages = new[] { new { role = "system", content = Instructions }, new { role = "user", content = state } },
+            messages = new[] { new { role = "system", content = hint.Length == 0 ? Instructions : $"{Instructions} {hint}" }, new { role = "user", content = state } },
             response_format = new { type = "json_schema", json_schema = new { name = "move", strict = true, schema } },
             temperature = 0,
-            max_tokens = 30,
+            max_tokens = reason ? 200 : 30, // a cut answer is not JSON and counts as invalid
             reasoning_effort = "none", // thinking takes seconds, and a move cannot wait
         };
 
@@ -52,8 +58,8 @@ public sealed class LocalModelClient(HttpClient http, string url = LocalModelCli
             using var answer = JsonDocument.Parse(body);
             var content = answer.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
             using var json = JsonDocument.Parse(content ?? "");
-            var move = json.RootElement.GetProperty("move").GetString();
-            return allowed.Where(d => Name(d) == move).Cast<Direction?>().FirstOrDefault();
+            var chosen = json.RootElement.GetProperty("move").GetString();
+            return allowed.Where(d => Name(d) == chosen).Cast<Direction?>().FirstOrDefault();
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException)
         {

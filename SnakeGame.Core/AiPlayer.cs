@@ -2,15 +2,69 @@ using System.Text;
 
 namespace SnakeGame.Core;
 
-/// <summary>Asks a local model which way to steer. The model sees the whole board and decides by itself.</summary>
-public sealed class AiPlayer(LocalModelClient client)
+/// <summary>
+/// What differs from the plain prompt. <see cref="Reason"/> has the model write a sentence before its move.
+/// <see cref="History"/> tells it its last moves and how long it has not eaten. Neither works anything out for it.
+/// </summary>
+public enum Prompt { Plain, Reason, History }
+
+/// <summary>
+/// Asks a local model which way to steer. The model sees the whole board and decides by itself.
+/// One player plays one game: <see cref="Prompt.History"/> remembers the moves made so far.
+/// </summary>
+public sealed class AiPlayer(LocalModelClient client, Prompt prompt = Prompt.Plain)
 {
+    private const int RememberedMoves = 12;
+
+    private const string ReasonHint =
+        "Before the move, give a reason in one short sentence: where the food is from your head, " +
+        "which moves would end the game, and so which move you take.";
+
+    private const string HistoryHint =
+        "You also see your last moves and how many moves ago you ate. The game ends after too many moves without food. " +
+        "If your moves repeat, you are going in circles: take a different way.";
+
+    private readonly Queue<Direction> past = new();
+    private int score;
+    private int hungry;
+    private bool moved;
+
     /// <summary>Any move but straight back, also one that crashes. Null when the answer names none.</summary>
     /// <exception cref="HttpRequestException">The server cannot be reached or answers with an error.</exception>
     public Task<Direction?> AskAsync(Game game, CancellationToken cancellationToken = default)
     {
         var moves = Enum.GetValues<Direction>().Where(d => !Game.AreOpposite(game.Direction, d)).ToList();
-        return client.ChooseAsync(Describe(game), moves, cancellationToken);
+        var hint = prompt switch
+        {
+            Prompt.Reason => ReasonHint,
+            Prompt.History => HistoryHint,
+            _ => "",
+        };
+        var state = Describe(game);
+        if (prompt == Prompt.History)
+        {
+            Remember(game);
+            state = $"Your last moves, oldest first: {(past.Count == 0 ? "none" : string.Join(", ", past.Select(LocalModelClient.Name)))}\n" +
+                $"Moves since you last ate: {hungry} (the game ends at {game.Width * game.Height})\n{state}";
+        }
+        return client.ChooseAsync(state, moves, cancellationToken, hint, prompt == Prompt.Reason);
+    }
+
+    // Asked once per move, so the current direction is the move made since the last question,
+    // also when the answer was unusable and the snake went straight on
+    private void Remember(Game game)
+    {
+        if (moved)
+        {
+            past.Enqueue(game.Direction);
+            if (past.Count > RememberedMoves)
+            {
+                past.Dequeue();
+            }
+            hungry = game.Score > score ? 0 : hungry + 1;
+        }
+        score = game.Score;
+        moved = true;
     }
 
     /// <summary>
