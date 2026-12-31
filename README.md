@@ -17,12 +17,66 @@ snake-game play --ai-typing         # describe the game you want
 
 ![Snake Game](docs/play.gif)
 
+## Can a local model play Snake?
+
+Two local models play the same boards in the terminal, next to a path-finding baseline with no model ([how to run it](#benchmark-two-local-models)).
+
+### Two models (2026-12-30)
+
+![snake-llm-benchmark.gif](docs/snake-llm-benchmark.gif)
+
+30 games on a 15x15 board with 5 fruits and 5 obstacles, on macOS 26.4 with 14 logical processors and 48 GB of memory.
+
+| Metric (per game unless noted)   | qwen3.5:4b | gemma4:e4b | Baseline (no model) |
+|----------------------------------|-----------:|-----------:|--------------------:|
+| Download size                    |     4.0 GB |     6.6 GB |                   - |
+| Games won against the other model |        28 |          1 |                   - |
+| Fruits, average                  |       13.0 |        2.5 |               168.6 |
+| Fruits, median                   |         11 |          2 |                 169 |
+| Fruits, best game                |         34 |          7 |                 172 |
+| Moves, average                   |        217 |         68 |                   - |
+| Time per move, average           |     0.92 s |     1.39 s |              < 1 ms |
+| p95 latency, average of games    |     1.65 s |     2.08 s |                   - |
+| Invalid answers                  |  0 of 6501 |  0 of 2042 |                   - |
+| Ended: wall / self / obstacle    | 1 / 10 / 6 | 25 / 0 / 0 |           0 / 0 / 0 |
+| Ended: stalled                   |         13 |          5 |                  30 |
+
+**Verdict:** `qwen3.5:4b` is clearly the better player of the two. It won 28 of 30 games, ate about five times as many fruits, answered faster and is the smaller download. Neither model is close to plain path finding: qwen averages 8% of the baseline's fruits. Every answer was a valid move, so structured output guarantees the format, not a good decision.
+
+### One model, two prompts (2026-12-31)
+
+`qwen3.5:4b` on both sides, each with one change to the prompt. Neither change works anything out for the model. Left, `reason`: one short sentence before the move (up to 200 tokens). Right, `history`: the last 12 moves and the moves since it last ate.
+
+30 games, same board size and machine as above. Both variants played the same boards. The plain prompt is the run of 2026-12-30, on other random boards, where the baseline scored about the same (168.6 and 168.4).
+
+| Metric (per game unless noted)  | reason |  history | plain (2026-12-30) |
+|---------------------------------|-------:|---------:|-------------------:|
+| Games won against each other    |     19 |        4 |                  - |
+| Fruits, average                 |    4.8 |      2.1 |               13.0 |
+| Fruits, median                  |      5 |        2 |                 11 |
+| Fruits, best game               |     13 |        5 |                 34 |
+| Moves, average                  |     35 |       70 |                217 |
+| Moves per fruit                 |    7.2 |     32.9 |               16.6 |
+| Time per move, average          | 2.26 s |   1.56 s |             0.92 s |
+| Invalid answers                 | 0 of 1039 | 0 of 2103 |        0 of 6501 |
+| Ended: wall / self / obstacle   | 12 / 2 / 16 | 8 / 10 / 10 | 1 / 10 / 6 |
+| Ended: stalled                  |      0 |        2 |                 13 |
+
+**Verdict:** both changes made the model much worse, so the plain prompt stays.
+
+- `reason` beat `history`: 2.7 more fruits per game on the same boards (95% bootstrap interval 1.6 to 3.9), 19 wins, 7 draws, 4 losses.
+- Both are far behind the plain prompt: 8.2 and 10.9 fruits fewer per game (intervals about 5 to 12 and 8 to 14).
+- `reason` was meant to reduce crashes. It reached fruit in fewer moves, but 28 of its 30 games ended in a wall or an obstacle, against 7 with the plain prompt.
+- `history` was meant to reduce stalls. They fell from 13 to 2, but only alongside much earlier crashes, and it needed twice as many moves per fruit.
+
+Why the changes hurt is not known: the reasons and moves are not logged. Time per move is not a clean comparison, as one server answered both sides. The plain prompt was not run in the same session.
+
 ## What this project practices
 
 | Problem                          | What the project does                                            |
 |----------------------------------|------------------------------------------------------------------|
 | Free text must be a valid config | Structured JSON output built from `GameSettings`                 | 
-| Prompt injection                 | Separate instruction and user fields                             |
+| Prompt injection (limited)       | Player text kept apart from the instructions and cut to 300 chars |
 | Bad model output                 | Lenient parse, range clamping, fallback to defaults              |
 | Networks and quotas fail         | Retry timeouts, dropped connections                              |
 | Offline testing                  | Fake HTTP handler in tests                                       |
@@ -30,6 +84,8 @@ snake-game play --ai-typing         # describe the game you want
 | Multi-turn drift                 | Scripted chat evals: changed minds, small talk, unasked settings |
 | Latency and cost                 | Tracked                                                          |                              
 | Model comparison                 | Runs identical cases per model                                   |
+
+Separating the player's text from the instructions lowers the risk of prompt injection but does not prevent it. The chat evals have one injection case, which checks reply length and settings, not whether the instructions leaked. What limits the damage is that the answer can only fill the settings, which are clamped to their ranges, and a reply that is only shown or read aloud.
 
 ## Features
 
@@ -62,50 +118,20 @@ snake-game play --bench --manual     # set the board up by hand first
 snake-game play --bench --headless   # no boards, one line per finished game
 ```
 
-### Experiment: one model, two prompts
+### Prompts
 
-`--prompts` gives each side its own prompt, and without `--models` both sides are `local-ai-model`. Neither variant works anything out for the model.
-
-| Prompt    | Difference from the original                                      | Meant to reduce                       |
-|-----------|-------------------------------------------------------------------|---------------------------------------|
-| `plain`   | none (the prompt of the run below)                                | -                                     |
-| `reason`  | writes one short sentence before the move (up to 200 tokens)      | crashes into itself, obstacles, walls |
-| `history` | sees its last 12 moves and the moves since it last ate            | games that end as stalled             |
+`--prompts` gives each side its own prompt (`plain`, `reason` or `history`), and without `--models` both sides are `local-ai-model`. Results go to `benchmark/<model>_<prompt>/`.
 
 ```bash
 snake-game play --bench --prompts reason,history --width 15 --height 15 --fruits 5 --obstacles 5
 ```
-
-Results go to `benchmark/qwen3.5_4b_reason/` and `benchmark/qwen3.5_4b_history/`. Both sides play the same boards. Boards differ between runs, so compare with earlier runs through the baseline's score. Not run with a real model yet.
-
-### Results (2026-12-30)
-
-![snake-llm-benchmark.gif](docs/snake-llm-benchmark.gif)
-
-30 games on a 15x15 board with 5 fruits and 5 obstacles, on macOS 26.4 with 14 logical processors and 48 GB of memory.
-
-| Metric (per game unless noted)   | qwen3.5:4b | gemma4:e4b | Baseline (no model) |
-|----------------------------------|-----------:|-----------:|--------------------:|
-| Download size                    |     4.0 GB |     6.6 GB |                   - |
-| Games won against the other model |        28 |          1 |                   - |
-| Fruits, average                  |       13.0 |        2.5 |               168.6 |
-| Fruits, median                   |         11 |          2 |                 169 |
-| Fruits, best game                |         34 |          7 |                 172 |
-| Moves, average                   |        217 |         68 |                   - |
-| Time per move, average           |     0.92 s |     1.39 s |              < 1 ms |
-| p95 latency, average of games    |     1.65 s |     2.08 s |                   - |
-| Invalid answers                  |  0 of 6501 |  0 of 2042 |                   - |
-| Ended: wall / self / obstacle    | 1 / 10 / 6 | 25 / 0 / 0 |           0 / 0 / 0 |
-| Ended: stalled                   |         13 |          5 |                  30 |
-
-**Verdict:** `qwen3.5:4b` is clearly the better player of the two. It won 28 of 30 games, ate about five times as many fruits, answered faster and is the smaller download. Neither model is close to plain path finding: qwen averages 8% of the baseline's fruits. Every answer was a valid move, so structured output guarantees the format, not a good decision.
 
 LM Studio works too: `snake-game set local-ai-url http://localhost:1234/v1`, then set `local-ai-model` and `local-ai-model-2` to the models you loaded.
 
 ## Tech stack
 
 - **Language:** C# (.NET 10); Figgle (the big title and score) and NAudio (voice on Windows only) are the packages in the game itself
-- **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-2.5-flash-lite`)
+- **AI:** [OpenRouter](https://openrouter.ai) API, structured output (default model `google/gemini-3.1-flash-lite`)
 - **Voice:** the Windows audio drivers through [NAudio](https://github.com/naudio/NAudio) on Windows (nothing to install), [ffmpeg](https://ffmpeg.org) on macOS and Linux
 - **Tests:** xunit
 
@@ -149,7 +175,7 @@ After the setup a loading screen comes, then the game. Game options without a mo
 
 ```bash
 snake-game set openrouter-api-key       # asked for, so it stays out of your shell history
-snake-game set openrouter-model google/gemini-3.1-flash-lite
+snake-game set openrouter-model google/gemini-3.5-flash-lite
 snake-game set speed medium             # a default for every game
 snake-game play --speed slow --fruits 1 # for this game only
 ```
@@ -173,7 +199,7 @@ openrouter-api-key = ""
 elevenlabs-api-key = ""
 
 # models
-openrouter-model = "google/gemini-2.5-flash-lite"
+openrouter-model = "google/gemini-3.1-flash-lite"
 openrouter-stt-model = "fish-audio/transcribe-2-pro:free"
 openrouter-tts-model = "fish-audio/s3-pro:free"
 elevenlabs-stt-model = "scribe_v2"
@@ -228,7 +254,7 @@ The pass rate above counts timeouts and provider errors as failures, so it mixes
 | google/gemini-2.5-flash-lite      |       64% (44 of 69) |                                   4 of 73 |
 | nvidia/nemotron-3.5-super-vl:free |       44% (19 of 43) |                                  37 of 80 |
 
-On answer quality the Gemini 3.1 and 3.5 Flash Lite models are too close to rank on this sample. `google/gemini-3.1-flash-lite` is the pick: it costs less per request ($0.00034 against $0.00046).
+On answer quality the Gemini 3.1 and 3.5 Flash Lite models are too close to rank on this sample. `google/gemini-3.1-flash-lite` is the pick: it costs less per request ($0.00034 against $0.00046). It is the game's default. It costs about three times as much as `gemini-2.5-flash-lite` and was slower in this run (p50 3.2 s against 1.4 s). A config file written earlier keeps its model: `snake-game set openrouter-model google/gemini-3.1-flash-lite`.
 
 ### Resources
 
