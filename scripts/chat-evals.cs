@@ -1,4 +1,4 @@
-// Compares the chat evals on the game's default model and a free one, within 20 requests a minute.
+// Compares the chat evals on a cheap model and a free one, within 20 requests a minute.
 // Run from the repository root:  dotnet run scripts/chat-evals.cs
 // Options after -- go to the evals and replace the ones below, such as  -- --runs 1
 #:property PublishAot=false

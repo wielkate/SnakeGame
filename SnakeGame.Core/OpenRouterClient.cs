@@ -14,7 +14,7 @@ public sealed record OpenRouterChatResult(ChatReply Reply, int PromptTokens, int
 /// <summary>Asks a model on OpenRouter to turn a plain-language description into <see cref="GameSettings"/>.</summary>
 public sealed class OpenRouterClient
 {
-    public const string DefaultModel = "google/gemini-2.5-flash-lite";
+    public const string DefaultModel = "google/gemini-3.1-flash-lite";
 
     private const string Endpoint = "https://openrouter.ai/api/v1/chat/completions";
 

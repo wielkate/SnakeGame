@@ -32,7 +32,7 @@ The text chat and the voice chat run the same turn. The voice chat only adds tra
 How the design keeps the model honest:
 
 - **The schema and the prompt come from the same ranges.** The JSON schema and the written limits are built from `GameSettings.HeightRange` and friends, so the model cannot be told something the game rejects.
-- **Instructions and player text travel apart.** Rules go in the system message, the player's words in user messages, and a message is cut to 300 characters. This is the project's answer to prompt injection.
+- **Instructions and player text travel apart.** Rules go in the system message, the player's words in user messages, and a message is cut to 300 characters. This lowers the risk of prompt injection but does not prevent it: the model still reads the player's words. The schema and the clamping limit what a successful injection could change.
   
 ## 3. The voice loop
 
