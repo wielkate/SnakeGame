@@ -115,7 +115,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
                          local-ai-model and local-ai-model-2). Results go to benchmark/<model>/.
                          A path-finding baseline plays the same boards, into benchmark/baseline/.
           --models a,b   The two models, for this run only
-          --prompts a,b  A prompt for each side: plain (default), space or food. Without --models,
+          --prompts a,b  A prompt for each side: plain (default), reason or history. Without --models,
                          local-ai-model plays on both sides
           --manual       Set the board up by hand first (speed and snake color do not change how fast models play)
           --games n      How many games (default {BenchRunner.DefaultGames})
@@ -395,7 +395,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             var parts = names!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (parts.Length != 2 || !TryPrompt(parts[0], out prompts[0]) || !TryPrompt(parts[1], out prompts[1]))
             {
-                throw new UsageException("--prompts takes two of plain, space and food: --prompts <left>,<right>");
+                throw new UsageException("--prompts takes two of plain, reason and history: --prompts <left>,<right>");
             }
         }
         var first = services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel;

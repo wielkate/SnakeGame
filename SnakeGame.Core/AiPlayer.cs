@@ -3,21 +3,31 @@ using System.Text;
 namespace SnakeGame.Core;
 
 /// <summary>
-/// What the model is told. <see cref="Space"/> and <see cref="Food"/> add one number to each move,
-/// worked out by the game, and one instruction on how to use it.
+/// What differs from the plain prompt. <see cref="Reason"/> has the model write a sentence before its move.
+/// <see cref="History"/> tells it its last moves and how long it has not eaten. Neither works anything out for it.
 /// </summary>
-public enum Prompt { Plain, Space, Food }
+public enum Prompt { Plain, Reason, History }
 
-/// <summary>Asks a local model which way to steer. The model sees the whole board and decides by itself.</summary>
+/// <summary>
+/// Asks a local model which way to steer. The model sees the whole board and decides by itself.
+/// One player plays one game: <see cref="Prompt.History"/> remembers the moves made so far.
+/// </summary>
 public sealed class AiPlayer(LocalModelClient client, Prompt prompt = Prompt.Plain)
 {
-    private const string SpaceHint =
-        "Each move that does not crash also says how many cells you could still reach after it. " +
-        "A move that leaves fewer cells than your length is likely to trap you, so prefer moves with more room.";
+    private const int RememberedMoves = 12;
 
-    private const string FoodHint =
-        "Each move that does not crash also says how many steps the shortest way to food takes if you start with it. " +
-        "Prefer the move with the fewest steps and do not go in circles.";
+    private const string ReasonHint =
+        "Before the move, give a reason in one short sentence: where the food is from your head, " +
+        "which moves would end the game, and so which move you take.";
+
+    private const string HistoryHint =
+        "You also see your last moves and how many moves ago you ate. The game ends after too many moves without food. " +
+        "If your moves repeat, you are going in circles: take a different way.";
+
+    private readonly Queue<Direction> past = new();
+    private int score;
+    private int hungry;
+    private bool moved;
 
     /// <summary>Any move but straight back, also one that crashes. Null when the answer names none.</summary>
     /// <exception cref="HttpRequestException">The server cannot be reached or answers with an error.</exception>
@@ -26,18 +36,42 @@ public sealed class AiPlayer(LocalModelClient client, Prompt prompt = Prompt.Pla
         var moves = Enum.GetValues<Direction>().Where(d => !Game.AreOpposite(game.Direction, d)).ToList();
         var hint = prompt switch
         {
-            Prompt.Space => SpaceHint,
-            Prompt.Food => FoodHint,
+            Prompt.Reason => ReasonHint,
+            Prompt.History => HistoryHint,
             _ => "",
         };
-        return client.ChooseAsync(Describe(game, prompt), moves, cancellationToken, hint);
+        var state = Describe(game);
+        if (prompt == Prompt.History)
+        {
+            Remember(game);
+            state = $"Your last moves, oldest first: {(past.Count == 0 ? "none" : string.Join(", ", past.Select(LocalModelClient.Name)))}\n" +
+                $"Moves since you last ate: {hungry} (the game ends at {game.Width * game.Height})\n{state}";
+        }
+        return client.ChooseAsync(state, moves, cancellationToken, hint, prompt == Prompt.Reason);
+    }
+
+    // Asked once per move, so the current direction is the move made since the last question,
+    // also when the answer was unusable and the snake went straight on
+    private void Remember(Game game)
+    {
+        if (moved)
+        {
+            past.Enqueue(game.Direction);
+            if (past.Count > RememberedMoves)
+            {
+                past.Dequeue();
+            }
+            hungry = game.Score > score ? 0 : hungry + 1;
+        }
+        score = game.Score;
+        moved = true;
     }
 
     /// <summary>
     /// The board for the model: the head and the food as coordinates, what each move runs into,
-    /// and a map with numbered columns and rows. The plain prompt states what is there and gives no advice.
+    /// and a map with numbered columns and rows. It states what is there and gives no advice.
     /// </summary>
-    internal static string Describe(Game game, Prompt prompt = Prompt.Plain)
+    internal static string Describe(Game game)
     {
         var head = game.Head;
         var tail = game.Snake.Last();
@@ -45,9 +79,7 @@ public sealed class AiPlayer(LocalModelClient client, Prompt prompt = Prompt.Pla
             .Append($"Heading: {LocalModelClient.Name(game.Direction)}\n")
             .Append($"Head: {At(head)}\n")
             .Append($"Food: {string.Join(", ", game.Find(CellType.Fruit).OrderBy(f => Math.Abs(f.X - head.X) + Math.Abs(f.Y - head.Y)).Select(At))}\n")
-            .Append(prompt == Prompt.Space ? $"Length: {game.Snake.Count}\n" : "")
             .Append("Next cell for each move:\n");
-        var body = game.Snake.ToList();
 
         foreach (var move in Enum.GetValues<Direction>().Where(d => !Game.AreOpposite(game.Direction, d)))
         {
@@ -61,16 +93,7 @@ public sealed class AiPlayer(LocalModelClient client, Prompt prompt = Prompt.Pla
                     CellType.Obstacle => "obstacle",
                     _ => "empty",
                 };
-            var crashes = what is "wall" or "your body" or "obstacle";
-            var more = crashes ? "" : prompt switch
-            {
-                Prompt.Space => $", {BaselinePlayer.Search(game, body, next, _ => false).Visited} cells reachable",
-                Prompt.Food => BaselinePlayer.Search(game, body, next, p => game[p] == CellType.Fruit).Path is { } way
-                    ? $", food in {way.Count} steps"
-                    : ", no way to food",
-                _ => "",
-            };
-            text.Append($"- {LocalModelClient.Name(move)} to {At(next)}: {what}{more}\n");
+            text.Append($"- {LocalModelClient.Name(move)} to {At(next)}: {what}\n");
         }
 
         text.Append("Map (columns are x, rows are y):\n   ");

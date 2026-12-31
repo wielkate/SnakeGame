@@ -43,21 +43,36 @@ public class AiPlayerTests
             map);
     }
 
-    [Theory]
-    [InlineData(Prompt.Space, "- down to (x=0, y=2): empty, 8 cells reachable\n", "trap you")]
-    [InlineData(Prompt.Food, "- down to (x=0, y=2): empty, no way to food\n", "fewest steps")]
-    public async Task A_prompt_variant_adds_a_number_to_each_safe_move_and_says_how_to_use_it(Prompt prompt, string line, string hint)
+    [Fact]
+    public async Task The_reason_prompt_asks_for_a_reason_before_the_move()
     {
-        var model = new FakeModel(() => Says("""{"move":"down"}"""));
+        var model = new FakeModel(() => Says("""{"reason":"Food is below.","move":"down"}"""));
 
-        await new AiPlayer(new LocalModelClient(new HttpClient(model)), prompt).AskAsync(new Game(3, 3, 0, 0, new Random(1)));
+        var move = await new AiPlayer(new LocalModelClient(new HttpClient(model)), Prompt.Reason).AskAsync(new Game(3, 3, 0, 0, new Random(1)));
 
+        Assert.Equal(Direction.Down, move);
         using var body = JsonDocument.Parse(model.Bodies.Single());
-        var messages = body.RootElement.GetProperty("messages");
-        Assert.Contains(hint, messages[0].GetProperty("content").GetString());
-        var state = messages[1].GetProperty("content").GetString();
-        Assert.Contains(line, state);
-        Assert.Contains("- left to (x=-1, y=1): wall\n", state); // nothing added to a move that crashes
+        var schema = body.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema");
+        Assert.Equal(["reason", "move"], schema.GetProperty("properties").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(200, body.RootElement.GetProperty("max_tokens").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_history_prompt_tells_the_last_moves_and_the_moves_without_food()
+    {
+        var model = new FakeModel(() => Says("""{"move":"right"}"""));
+        var player = new AiPlayer(new LocalModelClient(new HttpClient(model)), Prompt.History);
+        var game = new Game(10, 10, 0, 0, new Random(1));
+
+        await player.AskAsync(game);
+        game.Tick(Direction.Right);
+        await player.AskAsync(game);
+        game.Tick(Direction.Down);
+        await player.AskAsync(game);
+
+        using var body = JsonDocument.Parse(model.Bodies.Last());
+        var state = body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString();
+        Assert.StartsWith("Your last moves, oldest first: right, down\nMoves since you last ate: 2 (the game ends at 100)\n", state);
     }
 
     [Theory]
