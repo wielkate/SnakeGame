@@ -44,6 +44,23 @@ public class AiPlayerTests
     }
 
     [Theory]
+    [InlineData(Prompt.Space, "- down to (x=0, y=2): empty, 8 cells reachable\n", "trap you")]
+    [InlineData(Prompt.Food, "- down to (x=0, y=2): empty, no way to food\n", "fewest steps")]
+    public async Task A_prompt_variant_adds_a_number_to_each_safe_move_and_says_how_to_use_it(Prompt prompt, string line, string hint)
+    {
+        var model = new FakeModel(() => Says("""{"move":"down"}"""));
+
+        await new AiPlayer(new LocalModelClient(new HttpClient(model)), prompt).AskAsync(new Game(3, 3, 0, 0, new Random(1)));
+
+        using var body = JsonDocument.Parse(model.Bodies.Single());
+        var messages = body.RootElement.GetProperty("messages");
+        Assert.Contains(hint, messages[0].GetProperty("content").GetString());
+        var state = messages[1].GetProperty("content").GetString();
+        Assert.Contains(line, state);
+        Assert.Contains("- left to (x=-1, y=1): wall\n", state); // nothing added to a move that crashes
+    }
+
+    [Theory]
     [InlineData("""{"move":"up"}""")]
     [InlineData("I would go right")]
     public async Task An_unusable_answer_sends_the_snake_straight_on_into_the_wall(string content)

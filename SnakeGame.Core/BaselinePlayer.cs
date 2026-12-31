@@ -41,7 +41,7 @@ public static class BaselinePlayer
             .First().Direction;
     }
 
-    private static bool IsOpen(Game game, Position p) =>
+    internal static bool IsOpen(Game game, Position p) =>
         p.X >= 0 && p.Y >= 0 && p.X < game.Width && p.Y < game.Height && game[p] != CellType.Obstacle;
 
     /// <summary>The snake after it has moved along the path: it grows on a fruit.</summary>
@@ -66,7 +66,7 @@ public static class BaselinePlayer
     /// Breadth first from the start. Gives the shortest path to the goal, start included, or null when there
     /// is none, and the number of cells that can be reached. The body is in the way, except for the tail.
     /// </summary>
-    private static (List<Position>? Path, int Visited) Search(Game game, List<Position> body, Position start, Func<Position, bool> goal)
+    internal static (List<Position>? Path, int Visited) Search(Game game, List<Position> body, Position start, Func<Position, bool> goal)
     {
         var blocked = body.Take(body.Count - 1).ToHashSet();
         blocked.Remove(start); // the head itself, when the search starts there

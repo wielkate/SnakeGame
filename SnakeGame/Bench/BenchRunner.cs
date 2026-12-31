@@ -7,10 +7,11 @@ using SnakeGame.Core;
 namespace SnakeGame;
 
 /// <summary>
-/// Two local models play the same boards side by side. Each game starts with both models loaded, one stopwatch
+/// Two players (local models, or one model with two prompts) play the same boards side by side. Each game starts with both models loaded, one stopwatch
 /// times both, and a snake that fails waits for the other. <see cref="BaselinePlayer"/> plays each board too. Results are saved after every game.
 /// </summary>
-internal sealed class BenchRunner(HttpClient http, string url, string[] models, GameSettings settings, int games, TextWriter output)
+internal sealed class BenchRunner(
+    HttpClient http, string url, string[] models, Prompt[] prompts, GameSettings settings, int games, TextWriter output)
 {
     internal const int DefaultGames = 30;
     private const int Attempts = 3; // a game that the server failed is played again, on the same board
@@ -19,12 +20,17 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
     private static readonly TimeSpan MoveTimeout = TimeSpan.FromSeconds(10);
 
     private readonly LocalModelClient[] clients = models.Select(m => new LocalModelClient(http, url, m)).ToArray();
+    private readonly string[] names = models.Select((m, side) => PlayerName(m, prompts[side])).ToArray();
     private readonly List<BenchResult>[] results = { new(), new() };
     private readonly List<BenchResult> baseline = new();
     private readonly string started = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
 
-    /// <summary>The folder the results of each model go to, under the current folder.</summary>
-    private string ResultPath(int side, string extension) => ResultPath(models[side], extension);
+    /// <summary>What a side is called on screen and in the results: the model, and its prompt when not the plain one.</summary>
+    internal static string PlayerName(string model, Prompt prompt) =>
+        prompt == Prompt.Plain ? model : $"{model}+{prompt.ToString().ToLowerInvariant()}";
+
+    /// <summary>The folder the results of each player go to, under the current folder.</summary>
+    private string ResultPath(int side, string extension) => ResultPath(names[side], extension);
 
     private string ResultPath(string player, string extension) =>
         Path.Combine("benchmark", BenchReport.Folder(player), $"{started}.{extension}");
@@ -112,7 +118,7 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
                 if (screen == null)
                 {
                     var r = results[side][^1];
-                    output.WriteLine($"Game {game,3}/{games}  {models[side],-20} {r.Fruits,3} fruits  {BenchScreen.Clock(r.Time)}  {BenchReport.Name(r.End)}");
+                    output.WriteLine($"Game {game,3}/{games}  {names[side],-20} {r.Fruits,3} fruits  {BenchScreen.Clock(r.Time)}  {BenchReport.Name(r.End)}");
                 }
             }
             Save();
@@ -144,9 +150,9 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
     private async Task<BenchSnake[]> PlayAsync(int game, int seed, BenchScreen? screen, CancellationToken cancellationToken)
     {
         var gate = new object();
-        var snakes = clients.Select(client => new BenchSnake(
+        var snakes = clients.Select((client, side) => new BenchSnake(
             NewGame(seed),
-            new AiPlayer(client).AskAsync, MoveTimeout, gate)).ToArray();
+            new AiPlayer(client, prompts[side]).AskAsync, MoveTimeout, gate)).ToArray();
         var wins = (results[0].Zip(results[1]).Count(p => p.First.Fruits > p.Second.Fruits),
             results[0].Zip(results[1]).Count(p => p.First.Fruits < p.Second.Fruits));
 
@@ -202,8 +208,8 @@ internal sealed class BenchRunner(HttpClient http, string url, string[] models, 
         for (var side = 0; side < 2; side++)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ResultPath(side, "csv"))!);
-            File.WriteAllText(ResultPath(side, "csv"), BenchReport.Csv(board, models[1 - side], results[side]));
-            File.WriteAllText(ResultPath(side, "md"), BenchReport.Summary(models[side], models[1 - side], results[side], results[1 - side], setup, baseline));
+            File.WriteAllText(ResultPath(side, "csv"), BenchReport.Csv(board, names[1 - side], results[side]));
+            File.WriteAllText(ResultPath(side, "md"), BenchReport.Summary(names[side], names[1 - side], results[side], results[1 - side], setup, baseline));
         }
         Directory.CreateDirectory(Path.GetDirectoryName(ResultPath("baseline", "csv"))!);
         File.WriteAllText(ResultPath("baseline", "csv"), BenchReport.Csv(board, "-", baseline));

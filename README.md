@@ -62,6 +62,22 @@ snake-game play --bench --manual     # set the board up by hand first
 snake-game play --bench --headless   # no boards, one line per finished game
 ```
 
+### Experiment: one model, two prompts
+
+`--prompts` gives each side its own prompt, and without `--models` both sides are `local-ai-model`. Each variant adds one number, worked out by the game, to every move that does not crash, and one instruction on how to use it. So part of the thinking is done in code, and the result shows what the model does with that help.
+
+| Prompt  | Each safe move also says                  | Meant to reduce             |
+|---------|-------------------------------------------|-----------------------------|
+| `plain` | nothing more (the prompt of the run below) | -                          |
+| `space` | how many cells are still reachable        | dying by trapping itself    |
+| `food`  | how many steps the nearest food is        | games that end as stalled   |
+
+```bash
+snake-game play --bench --prompts space,food --width 15 --height 15 --fruits 5 --obstacles 5
+```
+
+Results go to `benchmark/qwen3.5_4b_space/` and `benchmark/qwen3.5_4b_food/`. Boards are random in each run, so compare with earlier runs through the baseline's score on the same boards. Not run with a real model yet.
+
 ### Results (2026-12-30)
 
 ![snake-llm-benchmark.gif](docs/snake-llm-benchmark.gif)

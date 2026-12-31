@@ -17,8 +17,9 @@ public sealed class LocalModelClient(HttpClient http, string url = LocalModelCli
         "Pick the next move to eat as much food as you can and stay alive.";
 
     /// <summary>One of <paramref name="allowed"/>, or null when the answer names none of them.</summary>
+    /// <param name="hint">Added to the instructions, when not empty.</param>
     /// <exception cref="HttpRequestException">The server cannot be reached or answers with an error.</exception>
-    public async Task<Direction?> ChooseAsync(string state, IReadOnlyList<Direction> allowed, CancellationToken cancellationToken = default)
+    public async Task<Direction?> ChooseAsync(string state, IReadOnlyList<Direction> allowed, CancellationToken cancellationToken = default, string hint = "")
     {
         var schema = new
         {
@@ -29,7 +30,7 @@ public sealed class LocalModelClient(HttpClient http, string url = LocalModelCli
         var payload = new
         {
             model,
-            messages = new[] { new { role = "system", content = Instructions }, new { role = "user", content = state } },
+            messages = new[] { new { role = "system", content = hint.Length == 0 ? Instructions : $"{Instructions} {hint}" }, new { role = "user", content = state } },
             response_format = new { type = "json_schema", json_schema = new { name = "move", strict = true, schema } },
             temperature = 0,
             max_tokens = 30,

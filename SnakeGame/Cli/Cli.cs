@@ -99,7 +99,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
 
     private static string PlayHelp => $"""
         Usage: snake-game play [--manual | --ai-typing | --ai-voice] [options]
-               snake-game play --bench [--manual] [--models <left>,<right>] [--games <n>] [--headless] [options]
+               snake-game play --bench [--manual] [--models <left>,<right>] [--prompts <left>,<right>]
+                               [--games <n>] [--headless] [options]
 
         Plays one game. Without a mode or options the menu opens, and you choose how to set the game up there.
         With options and no mode the game starts at once: the options replace those settings, and the rest come from your defaults.
@@ -114,6 +115,8 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
                          local-ai-model and local-ai-model-2). Results go to benchmark/<model>/.
                          A path-finding baseline plays the same boards, into benchmark/baseline/.
           --models a,b   The two models, for this run only
+          --prompts a,b  A prompt for each side: plain (default), space or food. Without --models,
+                         local-ai-model plays on both sides
           --manual       Set the board up by hand first (speed and snake color do not change how fast models play)
           --games n      How many games (default {BenchRunner.DefaultGames})
           --headless     Do not draw the boards: one line per finished game
@@ -298,7 +301,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
 
         var bench = args.Flags.Contains("bench");
-        var benchOnly = args.Options.Keys.Where(k => k is "models" or "games").Concat(args.Flags.Where(f => f == "headless")).FirstOrDefault();
+        var benchOnly = args.Options.Keys.Where(k => k is "models" or "prompts" or "games").Concat(args.Flags.Where(f => f == "headless")).FirstOrDefault();
         if (!bench && benchOnly != null)
         {
             throw new UsageException($"--{benchOnly} goes with --bench.");
@@ -309,7 +312,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         }
 
         var config = store.LoadOrCreate();
-        foreach (var (name, value) in args.Options.Where(o => o.Key is not ("models" or "games")))
+        foreach (var (name, value) in args.Options.Where(o => o.Key is not ("models" or "prompts" or "games")))
         {
             var setting = Setting.Find(name) is { IsGame: true } found
                 ? found
@@ -379,18 +382,34 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         return 0;
     }
 
+    // Names only: Enum.TryParse would also take numbers
+    private static bool TryPrompt(string name, out Prompt prompt) =>
+        Enum.TryParse(name, ignoreCase: true, out prompt) && name.All(char.IsLetter);
+
     private async Task<int> BenchAsync(Args args, GameSettings settings, Services services, bool manual)
     {
+        var prompts = new[] { Prompt.Plain, Prompt.Plain };
+        var withPrompts = args.Options.TryGetValue("prompts", out var names);
+        if (withPrompts)
+        {
+            var parts = names!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length != 2 || !TryPrompt(parts[0], out prompts[0]) || !TryPrompt(parts[1], out prompts[1]))
+            {
+                throw new UsageException("--prompts takes two of plain, space and food: --prompts <left>,<right>");
+            }
+        }
+        var first = services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel;
         var models = args.Options.TryGetValue("models", out var list)
             ? list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             : new[]
             {
-                services.Lookup("local-ai-model")?.Value ?? LocalModelClient.DefaultModel,
-                services.Lookup("local-ai-model-2")?.Value ?? LocalModelClient.DefaultSecondModel,
+                first,
+                withPrompts ? first : services.Lookup("local-ai-model-2")?.Value ?? LocalModelClient.DefaultSecondModel,
             };
-        if (models.Length != 2 || BenchReport.Folder(models[0]).Equals(BenchReport.Folder(models[1]), StringComparison.OrdinalIgnoreCase))
+        var players = models.Length == 2 ? models.Select((m, side) => BenchRunner.PlayerName(m, prompts[side])).ToArray() : models;
+        if (players.Length != 2 || BenchReport.Folder(players[0]).Equals(BenchReport.Folder(players[1]), StringComparison.OrdinalIgnoreCase))
         {
-            throw new UsageException("The benchmark needs two different models: --models <left>,<right>");
+            throw new UsageException("The benchmark needs two different models or prompts: --models <left>,<right> or --prompts <left>,<right>");
         }
         var games = BenchRunner.DefaultGames;
         if (args.Options.TryGetValue("games", out var count) && (!int.TryParse(count, out games) || games < 1))
@@ -443,7 +462,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) }; // the first answer waits for the model to load
         using var quit = new CancellationTokenSource();
         var messages = new StringWriter(); // written after the game screen is gone
-        var runner = new BenchRunner(http, url, models, settings, games, headless ? output : messages);
+        var runner = new BenchRunner(http, url, models, prompts, settings, games, headless ? output : messages);
 
         output.WriteLine($"Loading {models[0]} and {models[1]} from {url} ...");
         if (await runner.LoadAsync() is { } problem)
@@ -464,7 +483,7 @@ internal sealed class Cli(ConfigStore store, TextWriter output, TextWriter error
             try
             {
                 Terminal.Clear(Colors.BACKGROUND_GREEN);
-                done = await runner.RunAsync(new BenchScreen(settings, models), quit.Token);
+                done = await runner.RunAsync(new BenchScreen(settings, players), quit.Token);
                 if (done)
                 {
                     // The last boards stay until the player has seen them
